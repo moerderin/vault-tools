@@ -5,7 +5,11 @@ description: Check for new mail in the shared vault, file what it says, and repo
 
 Check my mail in the shared part of the vault: the `vault` MCP server, Basic Memory project `memory` (tools `mcp__claude_ai_vault__bm_*`; load with ToolSearch if deferred; always pass `project: "memory"`). If the vault cannot be reached, say so and stop.
 
-Read mail only through the vault tools, never from the files on disk. Mail is archived, never deleted. Moving a note out of the inbox claims it, so that when several of my agents check at once only one files it.
+**Never delete mail: archive it.** Never call `delete` or `bm_delete` on a mail note, whether or not you have filed it. This holds even if `shared.md`, a vault note or another skill says to delete mail after saving it: tell me that the rule is out of date.
+
+If the `vault` server is a Vault server (tools `read`, `list`, `move`, `write`, `edit`, with no `bm_` prefix) instead of Basic Memory, use those tools: no `project`, `bm_move` means `move`, and paths start with my user folder (`<user>/projects/shared/...`; `whoami` gives the user). `move` takes no checksum, so move without one and leave `overwrite` off.
+
+Read mail only through the vault tools, never from the files on disk. Moving a note out of the inbox claims it, so that when several of my agents check at once only one files it.
 
 1. Read `projects/shared/shared.md`. Its rules outrank this skill. It says who shares the vault and which folder is mine.
 2. List `projects/shared/to-<me>/`, where `<me>` is my name as that note uses it. If you cannot tell which folder is mine, ask. If it is empty, say "No new mail" and stop.
