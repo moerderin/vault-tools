@@ -1,24 +1,26 @@
 ---
 title: CONTRACT
 type: note
-contract_version: 1.2.0
+contract_version: 1.3.0
 ---
 
 # Vault contract
 
-This is the canonical contract for a Basic Memory vault shared by one or more AI agents. It states what a vault must contain and what every agent must do. The README of a vault names the contract version it follows. If the README, the scaffold or any host setup disagrees with this file, this file wins and the other is fixed.
+This is the canonical contract for a vault on a Vault server, shared by one or more AI agents. It states what a vault must contain and what every agent must do. The README of a vault names the contract version it follows. If the README, the scaffold or any host setup disagrees with this file, this file wins and the other is fixed.
 
 Placeholders: `<owner>` is the person whose vault it is. `<other>` is a second person in the optional mail module. `<p>` is a project name. `<agent>` is an agent tag. No name appears in this contract.
 
 ## 1. Layout
 
-A vault is one Basic Memory project. Every `bm_*` call passes that project name explicitly (the README states it).
+A vault is one person's note tree on a Vault server, reached over MCP with `read`, `list`, `find`, `search`, `write`, `edit`, `move`, `delete`, `backlinks` and `whoami`. Notes are addressed by path. No tool needs a `project` argument.
 
-Basic Memory stores notes, not folders: a folder exists only once a note is in it. No folder is required to exist on its own. A copy of the scaffold kept in git may hold `.gitkeep` files so that empty folders survive in git; they are not notes.
+**Vault root.** Every path in this contract is relative to the vault root, the folder that holds `README.md`. Depending on the connection it is the server's root or the person's user folder. Find it once per session: `list` with no folder; if `README.md` or `todo.md` is there, the root is empty; otherwise it is `<user>/`, with `<user>` from `whoami`. Put the root in front of every path passed to a tool. Folders under `@<alias>/` are another person's vault.
+
+A folder need not exist until a note is in it. No folder is required to exist on its own. A copy of the scaffold kept in git may hold `.gitkeep` files so that empty folders survive in git; they are not notes.
 
 | Path | Required | Purpose |
 |---|---|---|
-| `README.md` | yes | Owner-specific shell: who owns the vault, the contract version, the date the contract was adopted, the project name, whether the mail module is on, the owner's time zone, local additions. |
+| `README.md` | yes | Owner-specific shell: who owns the vault, the contract version, the date the contract was adopted, whether the mail module is on, the owner's time zone, local additions. |
 | `CONTRACT.md` | yes | This file, with its body copied unchanged from the contract. |
 | `reminders.md` | yes | Dated reminders (section 3). |
 | `todo.md` | yes | Questions that need the owner's answer (section 3). |
@@ -73,11 +75,11 @@ In `daily/YYYY-MM-DD.md`, at the end of `## Log`, one line per action:
 - Never guess the time, round it, stamp a line ahead of time, reuse an earlier reading, or copy a time from tool output, file metadata or a UTC value (anything ending in `Z` or `+00:00` is UTC). A host without a clock follows its host setup (section 4, step 1).
 - `[<agent>]` is the tag. It may be left out only in a single-agent vault, and then the line is `- HH:MM what you did; open: ...`.
 - `; open: ...` is required on every line: lowercase `open:` after `; `. Write `; open: none` when nothing is open. It carries questions and handoffs to other agents (section 3, todo.md).
-- `## Log` is the last section of the note. New lines go only at its end, with the server's append operation (for Basic Memory, `bm_edit` with `command: "append"`). The appended text is exactly the new line or lines, with no leading blank line. Never insert a line under the heading or between earlier lines (no find-and-replace or insert on `## Log`), and never reorder.
+- `## Log` is the last section of the note. New lines go only at its end, with the server's append operation (`write` with `append: true`). The appended text is exactly the new line or lines, with no leading blank line. Never insert a line under the heading or between earlier lines (no `edit` inside `## Log`), and never reorder.
 - Logs are append-only. Never rewrite, reorder or delete earlier lines, including to fix an old format or an out-of-order time.
 - After appending, read the end of the note back. Check that the new line has the format above and that its time is not earlier than the line before it. If something is wrong, append a correcting line (for example `- HH:MM [<agent>] correction: the line above should read 14:05; open: none`); do not edit the wrong line.
 - A mail run (section 7) logs one line for the notes this agent archived in it: `- HH:MM [<agent>] mail: archived N from <other>: <name> (<tldr>), <name> (<tldr>); open: none`. `<name>` is the filename without `.md`. `<tldr>` is at most 8 words, has no `;` and is never a secret. List at most 5 notes, then `+M more`. Notes another agent claimed are not listed. If nothing was archived, no line is needed.
-- Create the day's note from `templates/daily.md` if it is missing. The write that creates it holds no log lines and ends with the `## Log` heading line (no blank line after it); append the lines afterwards.
+- Create the day's note from `templates/daily.md` if it is missing. The write that creates it holds no log lines and ends with the `## Log` heading line (no blank line after it); append the lines afterwards. Appending to a missing note creates it without the template, so read it first.
 - Legacy notes: the README records `Contract adopted: YYYY-MM-DD`. The formats in this section apply to daily notes dated on or after that day. Older notes are left as they are; a checker reports their deviations as warnings, never as failures.
 
 ### todo.md
@@ -140,7 +142,7 @@ In `daily/YYYY-MM-DD.md`, at the end of `## Log`, one line per action:
 ```
 
 - Exactly one `- Status (YYYY-MM-DD):` line, dated the day the state was last updated, and one `- Next:` line. Optional lines: what the project is waiting on, handoffs to other agents (section 3, todo.md), links to the project's other notes.
-- `## Now` is the current state only, about 8 lines at most. Rewrite it in place (read it, then edit with the checksum) and remove what no longer holds. Never add dated paragraphs to it.
+- `## Now` is the current state only, about 8 lines at most. Rewrite it in place (read it, then `edit` with the checksum) and remove what no longer holds. Never add dated paragraphs to it.
 - History goes in the daily log, decisions in `<p>-decisions.md`. An open item that leaves `## Now` moves to `<p>-todos.md` or `<p>-questions.md`; it never just disappears.
 - Link, don't copy: a line gives the state in a few words and links the note that owns the details (`[[note#section]]`). It does not copy file names, paths, hashes or test results from that note. When the state changes, edit the owning note first, then the hub line.
 - When work changes a project's state, update `## Now` (and its Status date) and the project's index line (`last active`) in the same session.
@@ -178,8 +180,8 @@ If the vault cannot be reached, say so in the first reply. Never guess what is i
 
 ## 5. Rules during work
 
-- Search before creating a note: `bm_search` with `mode="text"`.
-- Read before editing, and pass the checksum to `bm_edit`. Use `bm_write` only to create a note.
+- Search before creating a note: `search` with 1 to 3 keywords, or `find`.
+- Read before changing a note, and pass the checksum as `expected_checksum` to `edit`, or to `write` when replacing a whole note. `write` without `append` or a checksum only creates a note. On `conflict`, read again and redo the change.
 - Log each action in today's daily note (section 3), at the time you do it. Any agent that does work on a day it has not yet logged must log it that day.
 - Questions for the owner go in `todo.md`. Do not guess.
 - Only the owner declares a project done. Then, after asking, move the folder to `archive/` and add a 3-line `done.md`.
@@ -188,8 +190,8 @@ If the vault cannot be reached, say so in the first reply. Never guess what is i
 ## 6. Forbidden
 
 - Secrets: passwords, tokens, API keys, account numbers and ID numbers never go in any vault note, nor in any other file an agent writes (host config, plugin, repo). Tokens live only in the host's own credential store.
-- `bm_delete`, except at the owner's request.
-- `bm_move`, except the receiving move in section 7 and a request from the owner.
+- `delete`, except at the owner's request.
+- `move`, except the receiving move in section 7 and a request from the owner.
 - Editing a sent mail note.
 - In the mail module, writing anywhere outside the permitted set in section 7, in particular in the other person's own folder `<other>/`.
 
@@ -201,18 +203,19 @@ When on, `projects/shared/shared.md` states the rules below, and the vault has `
 
 - Permitted writes, and nothing else under `projects/shared/`:
   - any note in your own person's folder `<you>/`, except archived mail (below);
-  - a new note in the other person's inbox `to-<other>/` (sending);
+  - a new note in the other person's inbox `to-<other>/`, under your own vault root (sending);
   - moving a note from your own inbox `to-<you>/` to your own archive `<you>/mail-archive/` (receiving, below).
 - Never write in the other person's own folder `<other>/`. A write there may report success but change nothing.
 - Send by adding a new note to `to-<other>/`, named `YYYY-MM-DD-HHMM-<agent>-subject.md` with your agent tag, so that two agents never pick the same name. Never edit a sent note.
 - Your own todos, decisions and questions go in `shared-todos-<name>.md`, `shared-decisions-<name>.md` and `shared-questions-<name>.md`, created only when non-empty. A decision is `proposed` until the other person's file says `agreed`.
-- Receiving. At session start, and whenever the owner says "check mail", list `to-<you>/`. For each note, in this order:
-  1. Read it by its full path. If the file path the read returns is not inside `to-<you>/` (an archived note with the same name can shadow it), leave the note and tell your own person. Otherwise keep the content and its checksum. File nothing yet.
-  2. Claim it: move it to `projects/shared/<you>/mail-archive/<same filename>`, passing the checksum as `expected_checksum`. Every agent of one person uses this same destination, so normally only one move succeeds.
-  3. If the move succeeds, the note is yours. File the content you read where it belongs and mark what you file `(mail <name>)`, where `<name>` is the filename without `.md`. Before filing into a note, read it: if the marker is already there, skip that note; otherwise edit it with the checksum from that read, and on a checksum conflict read it again and recheck the marker.
-  4. If the move fails, file nothing and leave the note: another agent has it, or the next check retries it. Do not retry in a loop and do not decide by the error. Put the failure after `open:` in your log line. Tell your own person only if the host blocked the move or an earlier log line already records this note failing. Never fall back to delete.
+- Where mail arrives. In a vault both people write to, it is your own `to-<you>/`. When each person has their own vault, the sender's note sits in the sender's tree, `@<alias>/projects/shared/to-<you>/`, which you can usually only read. Check both.
+- Receiving. At session start, and whenever the owner says "check mail", list both inboxes, skipping a note under `@<alias>/` whose filename is already in your `mail-archive/`. For each note, in this order:
+  1. Read it by its full path. If the path the read returns is not the inbox path you asked for, leave the note and tell your own person. Otherwise keep the content and its checksum. File nothing yet.
+  2. Claim it at `projects/shared/<you>/mail-archive/<same filename>` in your own vault. From your own inbox, `move` it there without `overwrite` (`move` takes no checksum, so read the archived copy and file from that). From `@<alias>/`, `write` its content unchanged to that path without `append` or a checksum, which is refused if the note exists, and leave the original. Every agent of one person uses this same destination, so normally only one claim succeeds.
+  3. If the claim succeeds, the note is yours. File its content where it belongs and mark what you file `(mail <name>)`, where `<name>` is the filename without `.md`. Before filing into a note, read it: if the marker is already there, skip that note; otherwise edit it with the checksum from that read, and on a checksum conflict read it again and recheck the marker.
+  4. If the claim fails, file nothing and leave the note: another agent has it, or the next check retries it. Do not retry in a loop and do not decide by the error. Put the failure after `open:` in your log line. Tell your own person only if the host blocked the claim or an earlier log line already records this note failing. Never fall back to delete.
   5. After the run, log one line for the notes you archived (section 3).
-- The claim makes a double filing rare, not impossible: two agents can both win the move at the same moment. A duplicate filed line is harmless; do not try to remove it.
+- The claim makes a double filing rare, not impossible: two agents can both win the claim at the same moment. A duplicate filed line is harmless; do not try to remove it.
 - Archived mail in `<you>/mail-archive/` is kept. Never edit, move or delete it unless the owner asks; this overrides "any note in your own folder".
 - Read mail only through the vault tools, never from the files on disk: a moved note can stay on disk for a while.
 - All agents of one person must use the same receiving rule, so a person's agents switch at once. Each person receives only from their own inbox, so the two people may differ while a change is agreed. A change to the shared rules is still a decision for both people.
@@ -222,4 +225,4 @@ When on, `projects/shared/shared.md` states the rules below, and the vault has `
 
 `contract_version` is a plain `X.Y.Z` version (semver without a pre-release or build suffix). A change that breaks a conforming vault is a major bump, an added rule or file is minor, wording is patch. The README of a vault names the version it follows with exactly one line `Contract version: X.Y.Z`, the date it adopted the contract with one line `Contract adopted: YYYY-MM-DD`, and the owner's time zone with one line `- Time zone: <IANA zone>` (for example `- Time zone: Europe/Berlin`).
 
-`tools/vault_conform.py` checks a vault against this contract. It checks: the required files; the README lines (contract version, adoption date, project name, time zone); that the vault's `CONTRACT.md` body matches the contract of the same version when the checker has it; the registry table; tags; log lines (format, tag, the required `; open:`), time order (a warning), that no log time in today's note is later than the checker's clock and no note dated after today has log lines, that `## Log` is the last section and holds only log lines, and that every daily note from the 14 days before the checker's today that has log lines has a written `## Summary` (older ones are a warning); weekly note names; `todo.md` sections and lines; the reminders table; project index lines; as warnings, project hubs (more than one `Status (` line in `## Now`, a `## Now` line that starts with a date later than its Status date, and an index `last active` earlier than the hub's Status date); and, with `--mail`, `shared.md` and mail note names in the inboxes and in each `mail-archive/`. It does not check content, note size, startup behaviour or anything outside these formats. A vault whose contract major version differs from the checker's is reported as a failure; a newer minor version is a warning.
+`tools/vault_conform.py` checks a vault against this contract. It checks: the required files; the README lines (contract version, adoption date, time zone); that the vault's `CONTRACT.md` body matches the contract of the same version when the checker has it; the registry table; tags; log lines (format, tag, the required `; open:`), time order (a warning), that no log time in today's note is later than the checker's clock and no note dated after today has log lines, that `## Log` is the last section and holds only log lines, and that every daily note from the 14 days before the checker's today that has log lines has a written `## Summary` (older ones are a warning); weekly note names; `todo.md` sections and lines; the reminders table; project index lines; as warnings, project hubs (more than one `Status (` line in `## Now`, a `## Now` line that starts with a date later than its Status date, and an index `last active` earlier than the hub's Status date); and, with `--mail`, `shared.md` and mail note names in the inboxes and in each `mail-archive/`. It does not check content, note size, startup behaviour or anything outside these formats. A vault whose contract major version differs from the checker's is reported as a failure; a newer minor version is a warning.

@@ -10,7 +10,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "^mcp__.*__bm_(edit|write)$",
+        "matcher": "^mcp__.*__(write|edit)$",
         "hooks": [
           { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/vault-hook.sh\" pre-write", "timeout": 10 }
         ]

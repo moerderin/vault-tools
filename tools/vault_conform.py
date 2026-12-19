@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 # Contract version whose rules this checker implements.
-CHECKER_VERSION = "1.2.0"
+CHECKER_VERSION = "1.3.0"
 CONTRACT_SOURCE = Path(__file__).resolve().parent.parent / "contract" / "CONTRACT.md"
 
 SEMVER = r"\d+\.\d+\.\d+"
@@ -186,9 +186,6 @@ def check_readme(vault, report):
         report.problem("README.md: needs exactly one line 'Contract adopted: YYYY-MM-DD'")
     else:
         adopted = dates[0]
-    m = re.search(r"^- Basic Memory project name:\s*(.*?)\s*$", text, re.M)
-    if not m or not m.group(1) or m.group(1) == "(fill in)":
-        report.problem("README.md: needs a line '- Basic Memory project name: <name>'")
     m = re.search(r"^- Time zone:[ \t]*(\S*)", text, re.M)
     if not m or not TIMEZONE_RE.match(m.group(1)):
         report.problem("README.md: needs a line '- Time zone: <IANA zone, e.g. Europe/Berlin>'")

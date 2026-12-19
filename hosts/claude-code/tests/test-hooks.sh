@@ -7,8 +7,8 @@ hook="$root/hooks/vault-hook.sh"
 work=${1:-$(mktemp -d)}
 mkdir -p "$work/a b"
 export CLAUDE_PLUGIN_DATA="$work/data"
-export CLAUDE_PLUGIN_OPTION_VAULT_PROJECT=testproj
-unset VAULT_TOOLS_CHILD
+export CLAUDE_PLUGIN_OPTION_VAULT_HOOKS=true
+unset VAULT_TOOLS_CHILD CLAUDE_PLUGIN_OPTION_VAULT_PROJECT
 pass=0 fail=0
 
 check() { # name, expected (0 = output must match regex, 1 = output must be empty), regex, output
@@ -21,15 +21,15 @@ check() { # name, expected (0 = output must match regex, 1 = output must be empt
 
 edit='{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Edit","input":{"file_path":"D:\\work\\proj\\src\\a.py"}}]}}'
 dotedit='{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_2","name":"Write","input":{"file_path":"D:\\home\\u\\.claude\\notes.md"}}]}}'
-bm='{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_3","name":"mcp__claude_ai_vault__bm_edit","input":{}}]}}'
-bm_other='{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_4","name":"mcp__other_vault__bm_write","input":{}}]}}'
+vault_write='{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_3","name":"mcp__claude_ai_vault__edit","input":{}}]}}'
+other_server='{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_4","name":"mcp__0a1b-uuid__write","input":{}}]}}'
 user='{"type":"user","message":{"content":"hello"}}'
 
 printf '%s\n%s\n' "$user" "$edit" > "$work/a b/t-edit.jsonl"
-printf '%s\n%s\n%s\n' "$user" "$edit" "$bm" > "$work/t-edit-bm.jsonl"
-printf '%s\n%s\n%s\n' "$user" "$bm" "$edit" > "$work/t-bm-edit.jsonl"
+printf '%s\n%s\n%s\n' "$user" "$edit" "$vault_write" > "$work/t-edit-vault.jsonl"
+printf '%s\n%s\n%s\n' "$user" "$vault_write" "$edit" > "$work/t-vault-edit.jsonl"
 printf '%s\n%s\n' "$user" "$dotedit" > "$work/t-dot.jsonl"
-printf '%s\n%s\n%s\n' "$user" "$edit" "$bm_other" > "$work/t-other-prefix.jsonl"
+printf '%s\n%s\n%s\n' "$user" "$edit" "$other_server" > "$work/t-other-prefix.jsonl"
 printf '%s\n' "$user" > "$work/t-none.jsonl"
 
 winpath() { # JSON-escaped native path when on Windows (cygpath), else the path as is
@@ -39,18 +39,19 @@ stop_in() { printf '{"session_id":"%s","hook_event_name":"Stop","transcript_path
 
 # SessionStart
 out=$(printf '{"session_id":"s","hook_event_name":"SessionStart","source":"startup"}' | sh "$hook" session-start)
-check start-list 0 'project: "testproj"' "$out"
+check start-list 0 'MCP server `vault`' "$out"
+check start-root 0 'whoami' "$out"
 check start-tag 0 'agent tag is `claude-code`' "$out"
 check start-reminders 0 'reminders\.md' "$out"
 check start-contract 0 'CONTRACT\.md' "$out"
 out=$(printf '{"session_id":"s","hook_event_name":"SessionStart","source":"compact"}' | sh "$hook" session-start)
 check start-compact 0 'after compaction' "$out"
-# Opt-in gate: without the vault_project option, SessionStart and Stop print nothing.
-out=$(printf '{}' | CLAUDE_PLUGIN_OPTION_VAULT_PROJECT= sh "$hook" session-start)
+# Opt-in gate: without the vault_hooks option, SessionStart and Stop print nothing.
+out=$(printf '{}' | CLAUDE_PLUGIN_OPTION_VAULT_HOOKS= sh "$hook" session-start)
 check start-noproject-silent 1 '' "$out"
-out=$(printf '{"session_id":"s","hook_event_name":"SessionStart","source":"resume"}' | CLAUDE_PLUGIN_OPTION_VAULT_PROJECT= sh "$hook" session-start)
+out=$(printf '{"session_id":"s","hook_event_name":"SessionStart","source":"resume"}' | CLAUDE_PLUGIN_OPTION_VAULT_HOOKS= sh "$hook" session-start)
 check start-noproject-resume-silent 1 '' "$out"
-out=$(printf '{"session_id":"s","hook_event_name":"SessionStart","source":"compact"}' | env -u CLAUDE_PLUGIN_OPTION_VAULT_PROJECT sh "$hook" session-start)
+out=$(printf '{"session_id":"s","hook_event_name":"SessionStart","source":"compact"}' | env -u CLAUDE_PLUGIN_OPTION_VAULT_HOOKS sh "$hook" session-start)
 check start-unset-project-compact-silent 1 '' "$out"
 out=$(printf '{"session_id":"s","hook_event_name":"SessionStart","source":"resume"}' | sh "$hook" session-start)
 check start-resume 0 'resumed session.*reminders\.md' "$out"
@@ -59,14 +60,19 @@ check start-fork 0 'resumed session' "$out"
 out=$(printf '{"session_id":"s","hook_event_name":"SessionStart","source":"startup"}' | VAULT_TOOLS_CHILD=1 sh "$hook" session-start)
 check start-child-silent 1 '' "$out"
 
+out=$(printf '{}' | CLAUDE_PLUGIN_OPTION_VAULT_HOOKS=false sh "$hook" session-start)
+check start-false-silent 1 '' "$out"
+out=$(printf '{}' | CLAUDE_PLUGIN_OPTION_VAULT_HOOKS= CLAUDE_PLUGIN_OPTION_VAULT_PROJECT=memory sh "$hook" session-start)
+check start-old-option 0 'Vault startup' "$out"
+
 # Stop
 out=$(stop_in s1 "$work/a b/t-edit.jsonl" false | sh "$hook" stop)
 check stop-edit-blocks 0 '"decision":"block"' "$out"
 out=$(stop_in s1 "$work/a b/t-edit.jsonl" false | sh "$hook" stop)
 check stop-reminds-once 1 '' "$out"
-out=$(stop_in s2 "$work/t-edit-bm.jsonl" false | sh "$hook" stop)
+out=$(stop_in s2 "$work/t-edit-vault.jsonl" false | sh "$hook" stop)
 check stop-vault-after-edit 1 '' "$out"
-out=$(stop_in s3 "$work/t-bm-edit.jsonl" false | sh "$hook" stop)
+out=$(stop_in s3 "$work/t-vault-edit.jsonl" false | sh "$hook" stop)
 check stop-edit-after-vault 0 '"decision":"block"' "$out"
 out=$(stop_in s4 "$work/a b/t-edit.jsonl" true | sh "$hook" stop)
 check stop-active 1 '' "$out"
@@ -84,9 +90,9 @@ out=$(stop_in s11 "$work/a b/t-edit.jsonl" false | VAULT_TOOLS_CHILD=1 sh "$hook
 check stop-child-silent 1 '' "$out"
 out=$(stop_in s12 "$work/a b/t-edit.jsonl" false | CLAUDE_PLUGIN_DATA= sh "$hook" stop)
 check stop-no-data-dir 1 '' "$out"
-out=$(stop_in s13 "$work/a b/t-edit.jsonl" false | CLAUDE_PLUGIN_OPTION_VAULT_PROJECT= sh "$hook" stop)
+out=$(stop_in s13 "$work/a b/t-edit.jsonl" false | CLAUDE_PLUGIN_OPTION_VAULT_HOOKS= sh "$hook" stop)
 check stop-noproject-silent 1 '' "$out"
-out=$(stop_in s14 "$work/a b/t-edit.jsonl" false | env -u CLAUDE_PLUGIN_OPTION_VAULT_PROJECT sh "$hook" stop)
+out=$(stop_in s14 "$work/a b/t-edit.jsonl" false | env -u CLAUDE_PLUGIN_OPTION_VAULT_HOOKS sh "$hook" stop)
 check stop-unset-project-silent 1 '' "$out"
 out=$(stop_in s10 "$work/a b/t-edit.jsonl" false | sh "$hook" stop)
 if printf '%s' "$out" | python -c 'import json,sys; json.load(sys.stdin)' 2>/dev/null ||
@@ -97,7 +103,7 @@ if printf '%s' "$out" | python -c 'import json,sys; json.load(sys.stdin)' 2>/dev
 out=$(printf '{"session_id":"s","hook_event_name":"SessionStart","source":"startup"}' | VAULT_HOOK_NOW='2026-12-09 10:00' sh "$hook" session-start)
 check start-clock 0 'Local clock now: 2026-12-09 10:00 \(this machine: [^)]*UTC[+-][0-9]{4}\)' "$out"
 check start-paths 0 'today daily/2026-12-09\.md, yesterday daily/2026-12-08\.md' "$out"
-check start-append-rule 0 'command `append`.*; open: none' "$out"
+check start-append-rule 0 '`append: true`.*; open: none' "$out"
 check start-14-days 0 'last 14 days' "$out"
 out=$(printf '{"session_id":"s","hook_event_name":"SessionStart","source":"compact"}' | VAULT_HOOK_NOW='2026-03-01 08:05' sh "$hook" session-start)
 check start-compact-clock 0 'Local clock now: 2026-03-01 08:05' "$out"
@@ -107,147 +113,149 @@ check start-resume-clock 0 'Local clock now: 2026-12-09 10:00' "$out"
 
 # PreToolUse on vault writes (pre-write). Clock fixed at 2026-12-09 10:00 unless noted.
 P=mcp__claude_ai_vault
-edit_in() { # tool, identifier, command, JSON-escaped content, [extra JSON members]
-  printf '{"session_id":"p","hook_event_name":"PreToolUse","tool_name":"%s","tool_input":{"project":"testproj","identifier":"%s","command":"%s","content":"%s"%s},"tool_use_id":"toolu_9"}' \
-    "$1" "$2" "$3" "$4" "${5:-}"
+call_in() { # tool, path, extra JSON members
+  printf '{"session_id":"p","hook_event_name":"PreToolUse","transcript_path":"/t/x.jsonl","tool_name":"%s__%s","tool_input":{"path":"%s"%s},"tool_use_id":"toolu_9"}' \
+    "$P" "$1" "$2" "$3"
 }
+a_in() { call_in write "$1" ",\"content\":\"$2\",\"append\":true"; }        # append: path, content
+w_in() { call_in write "$1" ",\"content\":\"$2\"${3:-}"; }                  # whole note: path, content, extra
+e_in() { call_in edit "$1" ",\"old\":\"$2\",\"new\":\"$3\",\"expected_checksum\":\"abc\""; }
 pre() { printf '%s' "$1" | VAULT_HOOK_NOW="${2:-2026-12-09 10:00}" sh "$hook" pre-write; }
 deny='"permissionDecision":"deny"'
 good='- 10:00 [claude-code] did x; open: none\n'
+today=daily/2026-12-09.md
 
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append "$good")")
+out=$(pre "$(a_in $today "$good")")
 check pre-good 1 '' "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append '- 09:57 [claude-code] a; open: none\n- 10:03 [claude-code] b; open: who signs off?')")
+out=$(pre "$(a_in $today '- 09:57 [claude-code] a; open: none\n- 10:03 [claude-code] b; open: who signs off?')")
 check pre-good-two-lines-within-3min 1 '' "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append '- 09:56 [claude-code] late stamp; open: none')")
+out=$(pre "$(a_in $today '- 09:56 [claude-code] late stamp; open: none')")
 check pre-4min-off 0 "$deny.*09:56 is 4 minutes.*Local time now: 10:00 on 2026-12-09" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append '- 18:00 [claude-code] utc stamp; open: none')")
+out=$(pre "$(a_in $today '- 18:00 [claude-code] utc stamp; open: none')")
 check pre-utc-stamp 0 "$deny.*18:00 is 480 minutes" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append '- 10:05 [claude-code] pre-stamped; open: none')")
+out=$(pre "$(a_in $today '- 10:05 [claude-code] pre-stamped; open: none')")
 check pre-future-stamp 0 "$deny" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append '- 10:01 [claude-code] b; open: none\n- 10:00 [claude-code] a; open: none')")
+out=$(pre "$(a_in $today '- 10:01 [claude-code] b; open: none\n- 10:00 [claude-code] a; open: none')")
 check pre-backwards-in-one-append 0 "$deny.*backwards" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append "\\n$good")")
+out=$(pre "$(a_in $today "\\n$good")")
 check pre-leading-blank 0 "$deny.*starts with a blank line" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append '- 10:00 [claude-code] a; open: none\n\n- 10:00 [claude-code] b; open: none')")
+out=$(pre "$(a_in $today '- 10:00 [claude-code] a; open: none\n\n- 10:00 [claude-code] b; open: none')")
 check pre-blank-inside 0 "$deny.*blank line inside" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append '- 10:00 [claude-code] no open clause')")
-check pre-no-open 0 "$deny.*does not match the format" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append '- 10:00 [claude-code] capital. Open: x')")
-check pre-capital-open 0 "$deny" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append '- [claude-code] no time; open: none')")
-check pre-no-time 0 "$deny" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append '- 10:00 untagged; open: none')")
-check pre-no-tag 0 "$deny" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append '')")
-check pre-empty 0 "$deny.*empty content" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md find_replace "$good" ',"find_text":"## Log\n"')")
-check pre-find-replace-log 0 "$deny.*find_replace" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md insert_after_section "$good" ',"section":"Log"')")
-check pre-insert-after 0 "$deny.*insert_after_section" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md prepend "$good")")
-check pre-prepend 0 "$deny.*got prepend" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md replace_section "$good" ',"section":"Log"')")
-check pre-replace-log 0 "$deny.*replace_section Log" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-08.md append "$good")")
-check pre-not-today 0 "$deny.*daily/2026-12-09\.md, not daily/2026-12-08\.md" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-07.md replace_section 'Shipped x. Reviewed y.' ',"section":"Summary"')")
-check pre-summary-rollup 1 '' "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-07.md find_replace 'Shipped x.' ',"find_text":"(written the next day, max 3 lines)"')")
-check pre-summary-placeholder 1 '' "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-07.md insert_before_section '## Summary\nShipped x.\n' ',"section":"Log"')")
-check pre-summary-heading 1 '' "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-07.md replace_section 'x\n- 09:00 [claude-code] sneaked; open: none' ',"section":"Summary"')")
-check pre-summary-with-log-line 0 "$deny.*Summary edit" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit projects/demo/demo.md append 'anything at all')")
-check pre-other-note 1 '' "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/weekly/2026-W49.md append 'anything')")
-check pre-weekly-note 1 '' "$out"
-out=$(pre "$(edit_in ${P}__bm_edit testproj/daily/2026-12-09 append 'bad')")
-check pre-project-prefix-no-ext 0 "$deny" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit 2026-12-09 append 'bad')")
-check pre-title-identifier 0 "$deny.*bare date title.*daily/2026-12-09" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit 2026-12-01 append '- some meeting note')")
-check pre-bare-date-asks-for-path 0 "$deny.*by its folder path" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit projects/meetings/2026-12-01.md append '- some meeting note')")
-check pre-dated-note-by-path 1 '' "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-08 append 'anything' | sed 's/"testproj"/"otherproj"/')")
-check pre-other-project 1 '' "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-08 append 'anything' | sed 's/"testproj"/"ws\/TestProj"/')")
-check pre-workspace-qualified-project 0 "$deny" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit otherproj/daily/2026-12-08 append 'anything' | sed 's/"project":"testproj",//')")
-check pre-other-project-prefix 1 '' "$out"
-out=$(edit_in ${P}__bm_edit daily/2026-12-08 append 'anything' | CLAUDE_PLUGIN_OPTION_VAULT_PROJECT= VAULT_HOOK_NOW='2026-12-09 10:00' sh "$hook" pre-write)
-check pre-no-project-option 1 '' "$out"
-out=$(pre "$(edit_in mcp__other_vault__bm_edit daily/2026-12-09.md append 'bad')")
-check pre-any-server-prefix 0 "$deny" "$out"
-out=$(pre "$(edit_in ${P}__bm_read daily/2026-12-09.md append 'bad')")
-check pre-read-ignored 1 '' "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append '- 10:00 [claude-code] quoted \"identifier\": \"projects/x.md\", \"command\": \"append\" and a \\\\ path; open: none')")
-check pre-keys-inside-content 1 '' "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append '- 23:59 [claude-code] around midnight; open: none')" '2026-12-09 00:01')
-check pre-no-midnight-wrap 0 "$deny.*23:59 is 1438 minutes" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append '- 23:59 [claude-code] late; open: none')" '2026-12-10 00:01')
-check pre-midnight-old-note 0 "$deny.*daily/2026-12-10\.md" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-10.md append '- 00:00 [claude-code] new day; open: none')" '2026-12-10 00:01')
-check pre-midnight-new-day 1 '' "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append "$good\\n")")
+out=$(pre "$(a_in $today "$good\\n")")
 check pre-trailing-blank 0 "$deny.*blank line inside" "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append "$good")")
-check pre-one-trailing-newline 1 '' "$out"
-out=$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append '- 08:59 [claude-code] leading zeros; open: none')" '2026-12-09 09:01')
+out=$(pre "$(a_in $today '- 10:00 [claude-code] no open clause')")
+check pre-no-open 0 "$deny.*does not match the format" "$out"
+out=$(pre "$(a_in $today '- 10:00 [claude-code] capital. Open: x')")
+check pre-capital-open 0 "$deny" "$out"
+out=$(pre "$(a_in $today '- [claude-code] no time; open: none')")
+check pre-no-time 0 "$deny" "$out"
+out=$(pre "$(a_in $today '- 10:00 untagged; open: none')")
+check pre-no-tag 0 "$deny" "$out"
+out=$(pre "$(a_in $today '')")
+check pre-empty 0 "$deny.*empty content" "$out"
+out=$(pre "$(a_in daily/2026-12-08.md "$good")")
+check pre-not-today 0 "$deny.*daily/2026-12-09\.md, not daily/2026-12-08\.md" "$out"
+
+# Paths: with or without the user folder, .md and a leading slash.
+out=$(pre "$(a_in someone/daily/2026-12-09.md "$good")")
+check pre-user-folder-good 1 '' "$out"
+out=$(pre "$(a_in someone/daily/2026-12-09.md 'bad')")
+check pre-user-folder-bad 0 "$deny" "$out"
+out=$(pre "$(a_in /daily/2026-12-09 'bad')")
+check pre-no-ext-leading-slash 0 "$deny" "$out"
+out=$(pre "$(a_in @someone/daily/2026-12-08.md 'x')")
+check pre-other-tree 1 '' "$out"
+out=$(pre "$(a_in projects/daily/2026-12-08.md 'x')")
+check pre-project-called-daily 1 '' "$out"
+out=$(pre "$(a_in projects/demo/demo.md 'anything at all')")
+check pre-other-note 1 '' "$out"
+out=$(pre "$(a_in daily/weekly/2026-W49.md 'anything')")
+check pre-weekly-note 1 '' "$out"
+out=$(pre "$(a_in projects/meetings/2026-12-01.md '- some meeting note')")
+check pre-dated-note-by-path 1 '' "$out"
+out=$(printf '{"tool_name":"mcp__0a1b-uuid__write","tool_input":{"identifier":"daily/2026-12-09","content":"bad","append":true}}' | VAULT_HOOK_NOW='2026-12-09 10:00' sh "$hook" pre-write)
+check pre-any-server-prefix-and-identifier 0 "$deny" "$out"
+out=$(pre "$(call_in read $today ',"content":"bad"')")
+check pre-read-ignored 1 '' "$out"
+out=$(a_in $today 'bad' | CLAUDE_PLUGIN_OPTION_VAULT_HOOKS= VAULT_HOOK_NOW='2026-12-09 10:00' sh "$hook" pre-write)
+check pre-not-opted-in 1 '' "$out"
+out=$(pre "$(a_in $today '- 10:00 [claude-code] quoted \"path\": \"projects/x.md\", \"append\": false and a \\\\ path; open: none')")
+check pre-keys-inside-content 1 '' "$out"
+out=$(pre "$(a_in $today '- 23:59 [claude-code] around midnight; open: none')" '2026-12-09 00:01')
+check pre-no-midnight-wrap 0 "$deny.*23:59 is 1438 minutes" "$out"
+out=$(pre "$(a_in $today '- 23:59 [claude-code] late; open: none')" '2026-12-10 00:01')
+check pre-midnight-old-note 0 "$deny.*daily/2026-12-10\.md" "$out"
+out=$(pre "$(a_in daily/2026-12-10.md '- 00:00 [claude-code] new day; open: none')" '2026-12-10 00:01')
+check pre-midnight-new-day 1 '' "$out"
+out=$(pre "$(a_in $today '- 08:59 [claude-code] leading zeros; open: none')" '2026-12-09 09:01')
 check pre-leading-zero-times 1 '' "$out"
+
+# Edits: only the Summary roll-up.
+old_day=daily/2026-12-07.md
+ph='(written the next day, max 3 lines)'
+out=$(pre "$(e_in $old_day "$ph" 'Shipped x. Reviewed y.')")
+check pre-summary-placeholder 1 '' "$out"
+out=$(pre "$(e_in $old_day '## Log' '## Summary\nShipped x.\n\n## Log')")
+check pre-summary-heading 1 '' "$out"
+out=$(pre "$(e_in $old_day '## Summary\n\n## Log' '## Summary\nShipped x.\n\n## Log')")
+check pre-summary-empty 1 '' "$out"
+out=$(pre "$(e_in $old_day "## Summary\\n$ph\\n\\n## Log" '## Summary\nShipped x.\n\n## Log')")
+check pre-summary-placeholder-block 1 '' "$out"
+out=$(pre "$(e_in $old_day "$ph" 'x\n- 09:00 [claude-code] sneaked; open: none')")
+check pre-summary-with-log-line 0 "$deny.*missing Summary" "$out"
+out=$(pre "$(e_in $old_day '## Log' '## Summary\nx\n\n## Log\n- 09:00 [claude-code] sneaked; open: none')")
+check pre-insert-under-log 0 "$deny" "$out"
+out=$(pre "$(e_in $old_day '## Log' '## Log\n- 09:00 [claude-code] sneaked; open: none')")
+check pre-edit-log-heading 0 "$deny" "$out"
+out=$(pre "$(e_in $today 'did x; open: none' 'did y; open: none')")
+check pre-edit-log-line 0 "$deny.*edit on a daily note" "$out"
+out=$(pre "$(e_in projects/demo/demo.md 'a' 'b')")
+check pre-edit-other-note 1 '' "$out"
+
+# Whole-note writes: create only, ending at ## Log.
+tmpl='# 2026-12-09\n\n## Summary\n(written the next day, max 3 lines)\n\n## Log\n'
+out=$(pre "$(w_in $today "$tmpl")")
+check pre-write-create 1 '' "$out"
+out=$(pre "$(w_in $today "$tmpl$good")")
+check pre-write-with-log-line 0 "$deny.*no log lines" "$out"
+out=$(pre "$(w_in $today "$tmpl" ',"expected_checksum":"abc"')")
+check pre-write-checksum 0 "$deny.*replace" "$out"
+out=$(pre "$(w_in $today "$tmpl" ',"expected_checksum":null')")
+check pre-write-null-checksum 1 '' "$out"
+out=$(pre "$(w_in $today "$good" ',"append":false')")
+check pre-write-append-false 1 '' "$out"
+out=$(pre "$(w_in $today "$tmpl\\n")")
+check pre-write-blank-after-log 0 "$deny.*no blank line after it" "$out"
+out=$(pre "$(w_in $today '# 2026-12-09\n\n## Summary\n\n## Log')")
+check pre-write-no-final-newline 1 '' "$out"
+
 # Inside the daily-log run (VAULT_TOOLS_CHILD=1) the guard still runs, strictly.
 cpre() { printf '%s' "$1" | VAULT_TOOLS_CHILD=1 VAULT_HOOK_NOW='2026-12-09 10:00' sh "$hook" pre-write; }
-out=$(cpre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append "$good")")
+out=$(cpre "$(a_in $today "$good")")
 check pre-child-good-append 1 '' "$out"
-out=$(cpre "$(edit_in ${P}__bm_edit projects/demo/demo.md append 'anything at all')")
+out=$(cpre "$(a_in projects/demo/demo.md 'anything at all')")
 check pre-child-non-daily-denied 0 "$deny.*headless daily-log run may only append" "$out"
-out=$(cpre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append 'bad')")
+out=$(cpre "$(a_in $today 'bad')")
 check pre-child-bad-line 0 "$deny.*does not match the format" "$out"
-out=$(cpre "$(edit_in ${P}__bm_edit daily/2026-12-08.md append "$good")")
+out=$(cpre "$(a_in daily/2026-12-08.md "$good")")
 check pre-child-not-today 0 "$deny.*not daily/2026-12-08\.md" "$out"
-out=$(cpre "$(edit_in ${P}__bm_edit daily/2026-12-07.md replace_section 'Shipped x.' ',"section":"Summary"')")
-check pre-child-no-summary-edit 0 "$deny.*got replace_section" "$out"
-out=$(cpre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append "$good" | sed 's/"testproj"/"otherproj"/')")
-check pre-child-other-project 0 "$deny.*in project testproj" "$out"
-out=$(printf '{"tool_name":"%s__bm_write","tool_input":{"project":"testproj","identifier":"daily/2026-12-09.md","content":"x"}}' "$P" | VAULT_TOOLS_CHILD=1 sh "$hook" pre-write)
-check pre-child-write-denied 0 "$deny.*bm_write is not allowed" "$out"
-out=$(edit_in ${P}__bm_edit projects/demo/demo.md append 'x' | CLAUDE_PLUGIN_OPTION_VAULT_PROJECT= VAULT_TOOLS_CHILD=1 sh "$hook" pre-write)
-check pre-child-no-project-option 0 "$deny" "$out"
-w_in() { # identifier, JSON-escaped content, [extra]
-  printf '{"tool_name":"%s__bm_write","tool_input":{"project":"testproj","identifier":"%s","content":"%s"%s}}' "$P" "$1" "$2" "${3:-}"
-}
-tmpl='# 2026-12-09\n\n## Summary\n(written the next day, max 3 lines)\n\n## Log\n'
-out=$(pre "$(w_in daily/2026-12-09.md "$tmpl")")
-check pre-write-create 1 '' "$out"
-out=$(pre "$(w_in daily/2026-12-09.md "$tmpl$good")")
-check pre-write-with-log-line 0 "$deny.*no log lines" "$out"
-out=$(pre "$(w_in daily/2026-12-09.md "$tmpl" ',"overwrite":true')")
-check pre-write-overwrite 0 "$deny.*overwrite" "$out"
-out=$(pre "$(w_in daily/2026-12-09.md "$tmpl" ',"expected_checksum":"abc"')")
-check pre-write-checksum 0 "$deny.*replace" "$out"
-out=$(printf '{"tool_name":"%s__bm_write","tool_input":{"project":"testproj","title":"2026-12-09","directory":"daily","content":"%s"}}' "$P" "$tmpl$good" | VAULT_HOOK_NOW='2026-12-09 10:00' sh "$hook" pre-write)
-check pre-write-title-directory 0 "$deny" "$out"
-out=$(printf '{"tool_name":"%s__bm_write","tool_input":{"project":"testproj","identifier":null,"directory":"daily","title":"2026-12-09","content":"%s"}}' "$P" "$tmpl- 20:30 [claude-code] x\n" | VAULT_HOOK_NOW='2026-12-09 14:30' sh "$hook" pre-write)
-check pre-write-null-identifier 0 "$deny.*no log lines" "$out"
-out=$(pre "$(w_in daily/2026-12-09.md "$tmpl" ',"expected_checksum":null')")
-check pre-write-null-checksum 1 '' "$out"
-out=$(pre "$(w_in daily/2026-12-09.md "$tmpl\\n")")
-check pre-write-blank-after-log 0 "$deny.*no blank line after it" "$out"
-out=$(pre "$(w_in daily/2026-12-09.md '# 2026-12-09\n\n## Summary\n\n## Log')")
-check pre-write-no-final-newline 1 '' "$out"
+out=$(cpre "$(e_in $old_day "$ph" 'Shipped x.')")
+check pre-child-no-summary-edit 0 "$deny.*edit is not allowed" "$out"
+out=$(cpre "$(w_in $today 'x')")
+check pre-child-write-denied 0 "$deny.*without append" "$out"
+out=$(a_in projects/demo/demo.md 'x' | CLAUDE_PLUGIN_OPTION_VAULT_HOOKS= VAULT_TOOLS_CHILD=1 sh "$hook" pre-write)
+check pre-child-not-opted-in 0 "$deny" "$out"
 json_ok() { # name, output: must be a valid PreToolUse deny object
   if printf '%s' "$2" | python -c 'import json,sys; d=json.load(sys.stdin)["hookSpecificOutput"]; assert d["permissionDecision"]=="deny" and d["hookEventName"]=="PreToolUse"' 2>/dev/null ||
      printf '%s' "$2" | python3 -c 'import json,sys; d=json.load(sys.stdin)["hookSpecificOutput"]; assert d["permissionDecision"]=="deny" and d["hookEventName"]=="PreToolUse"' 2>/dev/null; then
     pass=$((pass+1)); else fail=$((fail+1)); printf 'FAIL %s: %s\n' "$1" "$2"; fi
 }
-json_ok pre-deny-json-valid "$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append '- 11:00 [claude-code] x \"q\"; open: none')")"
-json_ok pre-deny-json-tab "$(pre "$(edit_in ${P}__bm_edit daily/2026-12-09.md append '- 10:00 [claude-code] did\tthing')")"
-json_ok pre-child-deny-json-valid "$(cpre "$(edit_in ${P}__bm_edit projects/demo/demo.md append 'x')")"
+json_ok pre-deny-json-valid "$(pre "$(a_in $today '- 11:00 [claude-code] x \"q\"; open: none')")"
+json_ok pre-deny-json-tab "$(pre "$(a_in $today '- 10:00 [claude-code] did\tthing')")"
+json_ok pre-child-deny-json-valid "$(cpre "$(a_in projects/demo/demo.md 'x')")"
 # Real clock (no knob): a line stamped now in today's note passes.
 real_today=$(date +%Y-%m-%d) real_hm=$(date +%H:%M)
-out=$(printf '%s' "$(edit_in ${P}__bm_edit "daily/$real_today.md" append "- $real_hm [claude-code] real clock; open: none")" | sh "$hook" pre-write)
+out=$(a_in "daily/$real_today.md" "- $real_hm [claude-code] real clock; open: none" | sh "$hook" pre-write)
 check pre-real-clock 1 '' "$out"
 
 # Unknown mode and empty input never fail

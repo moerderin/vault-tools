@@ -12,8 +12,7 @@ claude.ai has no hooks and no documented CLI or API for adding connectors or set
 
 ## Before you start
 
-- The vault's MCP endpoint (for Basic Memory, the Streamable HTTP endpoint, usually ending in `/mcp`) is reachable from the public internet on port 443. Claude connects from Anthropic's infrastructure, not from your browser, so a server on your LAN or on another port does not work. Source: https://claude.com/docs/connectors/custom/add-unlisted
-- You know the vault's Basic Memory project name. The vault's `README.md` states it.
+- The Vault server's MCP endpoint is reachable from the public internet on port 443. Claude connects from Anthropic's infrastructure, not from your browser, so a server on your LAN or on another port does not work. Source: https://claude.com/docs/connectors/custom/add-unlisted
 - The vault has `CONTRACT.md` at its root (see `contract/` in this repo).
 
 ## Steps
@@ -25,12 +24,12 @@ claude.ai has no hooks and no documented CLI or API for adding connectors or set
    - If the dialog marks a sign-in option "Detected", keep it unless the server's documentation says otherwise.
    - Sign-in with a static bearer token: choose "API key", enter the token alone, and set "Send as" to "Authorization: Bearer" (claude.ai adds the `Bearer ` scheme). If the dialog has no "API key" option, choose "No sign-in" and add a request header named `authorization` with the value `Bearer <token>`; under Request headers the value is sent exactly as entered, so you type the scheme yourself. `authorization` is one of the standard header names every connector can use; other custom header names need Anthropic's approval.
    - If the server supports OAuth, choose that instead and keep the OAuth client option Claude selects unless the server's documentation says otherwise. (The page names `https://claude.ai/api/mcp/auth_callback` as a callback URL only when registering your own GitHub App; whether it is the callback for every own-client OAuth setup is UNVERIFIED.)
-   - Transport: the transport follows the URL. A URL ending in `/sse` selects the older SSE transport; for Basic Memory use the `/mcp` endpoint. Change Advanced > Transport, if the dialog has it, only if the server's documentation says to. building.md recommends Streamable HTTP and supports SSE.
+   - Transport: the transport follows the URL. A URL ending in `/sse` selects the older SSE transport; Change Advanced > Transport, if the dialog has it, only if the server's documentation says to. building.md recommends Streamable HTTP and supports SSE.
    - Sources: https://claude.com/docs/connectors/custom/add-unlisted, https://claude.com/docs/connectors/building.md
 2. **Let the startup reads run without prompts (optional).** On the connector's page (your connectors > the connector > Tool permissions), set the read tools (read, search, list) to "Always allow". Otherwise each read can stop for "Allow once / Always allow". Leave write and edit tools on "Needs approval" if you prefer to approve each write. Source: https://claude.com/docs/connectors/getting-started.md
 3. **Create a project for vault chats.** Create a project (for example "Vault"). Startup then runs only in chats inside it, not in unrelated chats. Projects are available on all plans, including Free; Free users can create at most five. Source: https://support.claude.com/en/articles/9519177-how-can-i-create-and-manage-projects
-4. **Paste the instructions.** Open [project-instructions.md](project-instructions.md), copy from the line "You work with a shared vault" to the end, and replace `<connector>` and `<project>`. In the project, click "Set project instructions", paste, and click "Save instructions". Source: article 9519177 above.
-   - Copy without an editor, run from the root of this repo. These commands copy only from "You work with a shared vault" onwards; you still replace the two placeholders in the claude.ai box before saving.
+4. **Paste the instructions.** Open [project-instructions.md](project-instructions.md), copy from the line "You work with a shared vault" to the end, and replace `<connector>`. In the project, click "Set project instructions", paste, and click "Save instructions". Source: article 9519177 above.
+   - Copy without an editor, run from the root of this repo. These commands copy only from "You work with a shared vault" onwards; you still replace the placeholder in the claude.ai box before saving.
      - Windows PowerShell: `` $t = Get-Content -Raw -Encoding UTF8 hosts\claude-ai\project-instructions.md; $t.Substring($t.IndexOf("`nYou work with a shared vault") + 1) | Set-Clipboard ``
      - macOS: `sed -n '/^You work with a shared vault/,$p' hosts/claude-ai/project-instructions.md | pbcopy`
    - Global alternative: Settings > "Your Claude" (or "Account" in older layouts) > Instructions applies to every chat on the account. Use it only if you want startup in every chat. Source: https://support.claude.com/en/articles/10185728-understanding-claude-s-personalization-features

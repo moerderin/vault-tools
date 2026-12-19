@@ -1,6 +1,6 @@
 # claude.ai host
 
-Connects Claude on claude.ai (web, desktop and mobile apps on the same account) to a Basic Memory vault that follows `contract/CONTRACT.md`. Agent tag: `claude-chat`.
+Connects Claude on claude.ai (web, desktop and mobile apps on the same account) to a vault on a Vault server that follows `contract/CONTRACT.md`. Agent tag: `claude-chat`.
 
 claude.ai has no hooks and no install script. Its closest thing to an installer is:
 
@@ -16,4 +16,4 @@ Follow [CHECKLIST.md](CHECKLIST.md) step by step. It ends with the shared accept
 Files:
 
 - `CHECKLIST.md`: setup steps, acceptance test, where the token lives, gotchas, sources.
-- `project-instructions.md`: the paste-in text, with two placeholders (`<connector>`, `<project>`) and no URL or token.
+- `project-instructions.md`: the paste-in text, with one placeholder (`<connector>`) and no URL or token.

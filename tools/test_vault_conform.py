@@ -24,7 +24,7 @@ class ConformTest(unittest.TestCase):
         self.vault = self.tmp / "v"
 
     def stamp(self, mail=False):
-        args = [str(self.vault), "--owner", "Alex", "--project", "demo", "--timezone", "Europe/Berlin"]
+        args = [str(self.vault), "--owner", "Alex", "--timezone", "Europe/Berlin"]
         if mail:
             args += ["--mail", "--other", "Robin"]
         self.assertEqual(stamp_scaffold.main(args), 0)
@@ -62,8 +62,7 @@ class ConformTest(unittest.TestCase):
 
     def test_stamp_refuses_non_empty(self):
         self.stamp()
-        self.assertEqual(stamp_scaffold.main([str(self.vault), "--owner", "Alex", "--project", "demo",
-                                              "--timezone", "UTC"]), 1)
+        self.assertEqual(stamp_scaffold.main([str(self.vault), "--owner", "Alex", "--timezone", "UTC"]), 1)
 
     def test_stamp_leaves_no_tokens_and_names_owner(self):
         self.stamp(mail=True)
@@ -76,7 +75,6 @@ class ConformTest(unittest.TestCase):
         self.assertEqual(list(self.vault.rglob(".gitkeep")), [])
         readme = (self.vault / "README.md").read_text(encoding="utf-8")
         self.assertIn("- Mail module: on", readme)
-        self.assertIn("- Basic Memory project name: demo", readme)
 
     def test_missing_required_file(self):
         self.stamp()
@@ -342,11 +340,6 @@ class ConformTest(unittest.TestCase):
         self.assertIn("todo.md: not UTF-8", self.probs())
 
     # README and version
-    def test_project_name_placeholder(self):
-        self.stamp()
-        p = self.vault / "README.md"
-        p.write_text(p.read_text(encoding="utf-8").replace("project name: demo", "project name: (fill in)"), encoding="utf-8")
-        self.assertTrue(any("project name" in x for x in self.probs()))
 
     def test_other_major_version(self):
         self.stamp()

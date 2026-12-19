@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Stamp the vault scaffold into an empty directory.
 
-Usage: python3 tools/stamp_scaffold.py <out_dir> --owner NAME --project NAME --timezone ZONE [--mail --other NAME]
+Usage: python3 tools/stamp_scaffold.py <out_dir> --owner NAME --timezone ZONE [--mail --other NAME]
 
 Copies scaffold/core (and scaffold/mail with --mail) plus contract/CONTRACT.md.
 Tokens: {{OWNER}}/{{OTHER}} (names as given), {{owner}}/{{other}} (lowercase,
-used for folder names), {{PROJECT}}, {{MAIL}} (on/off), {{TIMEZONE}} (the owner's
+used for folder names), {{MAIL}} (on/off), {{TIMEZONE}} (the owner's
 IANA time zone), {{DATE}} (today, the contract adoption date). .gitkeep files are not copied: they only keep empty
 folders in git.
 """
@@ -46,7 +46,6 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("out_dir")
     ap.add_argument("--owner", required=True)
-    ap.add_argument("--project", required=True, help="Basic Memory project name")
     ap.add_argument("--timezone", required=True, help="owner's IANA time zone, e.g. Europe/Berlin")
     ap.add_argument("--mail", action="store_true")
     ap.add_argument("--other")
@@ -60,8 +59,6 @@ def main(argv=None):
     for n in names:
         if not NAME_RE.match(n):
             ap.error("names must be letters, digits and hyphens, starting with a letter: %r" % n)
-    if not args.project.strip():
-        ap.error("--project must not be empty")
     if not TIMEZONE_RE.match(args.timezone):
         ap.error("--timezone must be an IANA zone name such as Europe/Berlin: %r" % args.timezone)
     if args.mail and args.owner.lower() == args.other.lower():
@@ -76,7 +73,6 @@ def main(argv=None):
     tokens = {
         "{{OWNER}}": args.owner,
         "{{owner}}": args.owner.lower(),
-        "{{PROJECT}}": args.project,
         "{{MAIL}}": "on" if args.mail else "off",
         "{{TIMEZONE}}": args.timezone,
         "{{DATE}}": datetime.date.today().isoformat(),

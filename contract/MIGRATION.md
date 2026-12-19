@@ -15,7 +15,7 @@ python3 tools/vault_conform.py <copy_dir> [--mail]
 
 ## Steps (additions only)
 
-1. Add `CONTRACT.md` at the vault root, its body copied unchanged from `contract/CONTRACT.md` of the version you adopt. Basic Memory may add frontmatter fields such as `permalink`; that is fine.
+1. Add `CONTRACT.md` at the vault root, its body copied unchanged from `contract/CONTRACT.md` of the version you adopt. Extra frontmatter fields, such as a leftover `permalink`, are fine.
 2. Add `info/agents.md` with the registry table from the scaffold (`scaffold/core/info/agents.md`). Seed it with one row per agent tag already used in the vault's logs and `todo.md`, with the date the row is added. The tags in use are what the checker's "tag required" and "not in info/agents.md" findings point at.
 3. Add to `README.md`, near the top:
 
@@ -26,9 +26,13 @@ Contract adopted: YYYY-MM-DD
 
    `Contract adopted` is the day the contract is added. Daily notes dated before it are legacy: the checker reports their old formats as warnings and does not fail on them.
 
-4. Add to `README.md` the vault facts the contract asks for, if they are not already there: `- Basic Memory project name: <name>`, `- Mail module: on` or `off`, and `- Time zone: <IANA zone>` (the owner's zone; log times are local wall-clock time in it).
+4. Add to `README.md` the vault facts the contract asks for, if they are not already there: `- Mail module: on` or `off`, and `- Time zone: <IANA zone>` (the owner's zone; log times are local wall-clock time in it).
 5. Only if the checker reports them, and only with the owner's yes: add the missing structure to files that are edited in place rather than appended to, such as the `## Open` and `## Done` headings in `todo.md`, the `Due | Reminder | Topic | Status` table in `reminders.md`, or the line format in `projects/index.md`. Move existing lines under the new headings without changing their text.
-6. Optional, only after the owner approves: shrink `README.md` to a pointer to `CONTRACT.md` plus the owner-specific parts (owner, contract version and adoption date, project name, mail module, time zone, local additions). Rules that now live in the contract are removed from the README; rules that are local to this vault stay under `## Local additions`.
+6. Optional, only after the owner approves: shrink `README.md` to a pointer to `CONTRACT.md` plus the owner-specific parts (owner, contract version and adoption date, mail module, time zone, local additions). Rules that now live in the contract are removed from the README; rules that are local to this vault stay under `## Local additions`.
+
+## From contract 1.2.0 (Basic Memory) to 1.3.0 (Vault server)
+
+With the owner's yes: replace the body of the vault's `CONTRACT.md`, set the README's contract version to 1.3.0, drop its `Basic Memory project name` line, and update any vault note that still tells agents to use the old Basic Memory tools or a project name.
 
 ## After
 

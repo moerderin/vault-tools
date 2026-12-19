@@ -4,18 +4,19 @@
 #
 #   session-start  SessionStart: print the startup reading list (becomes context); a short
 #                  reminder after compaction, and a re-check list on resume or fork
-#   pre-write      PreToolUse on bm_edit/bm_write: deny a daily-note write that breaks the log rules
-#                  (CONTRACT.md section 3): not an append, a leading blank line, a bad line format,
-#                  or a time more than 3 minutes from the local clock. Only for the vault project
-#                  (plugin option vault_project); notes in other Basic Memory projects pass
+#   pre-write      PreToolUse on the Vault server's write/edit: deny a daily-note write that breaks
+#                  the log rules (CONTRACT.md section 3): not an append, a leading blank line, a bad
+#                  line format, or a time more than 3 minutes from the local clock. Daily notes are
+#                  daily/YYYY-MM-DD.md, with or without the user folder in front
 #   stop           Stop: if files were edited after the last vault write, ask once to update the vault
 #
-# Opt-in: every mode does nothing until the plugin option vault_project is set, so installing or
-# updating the plugin changes nothing on its own.
+# Opt-in: every mode does nothing until the plugin option vault_hooks is true (the 2.x option
+# vault_project, when set, still counts), so installing or updating the plugin changes nothing
+# on its own.
 # Plugin options arrive as CLAUDE_PLUGIN_OPTION_<KEY>. State goes in CLAUDE_PLUGIN_DATA; without
 # it, stop does nothing (no shared /tmp fallback).
 # VAULT_TOOLS_CHILD=1 marks a headless daily-log run (this plugin starts none). Only pre-write
-# runs there, in a strict form: it denies every bm_edit/bm_write except an append to
+# runs there, in a strict form: it denies every write/edit except an append to
 # daily/<today>.md whose lines pass the checks. The other modes do nothing there.
 # Test knob: VAULT_HOOK_NOW='YYYY-MM-DD HH:MM' replaces the clock.
 
@@ -25,8 +26,12 @@ input=$(cat)
 child=${VAULT_TOOLS_CHILD:-}
 # The headless daily-log run gets only the write guard, in its strict form.
 [ -z "$child" ] || [ "$mode" = pre-write ] || exit 0
-# Opt-in gate: without the vault_project option, SessionStart and Stop stay silent.
-[ -n "${CLAUDE_PLUGIN_OPTION_VAULT_PROJECT:-}" ] || [ "$mode" = pre-write ] || exit 0
+# Opt-in gate: without the option, SessionStart, Stop and the write guard do nothing (the guard
+# still runs in the headless daily-log run).
+enabled=
+case ${CLAUDE_PLUGIN_OPTION_VAULT_HOOKS:-} in true|True|TRUE|1|yes|on) enabled=1 ;; esac
+[ -z "${CLAUDE_PLUGIN_OPTION_VAULT_PROJECT:-}" ] || enabled=1
+[ -n "$enabled" ] || [ -n "$child" ] || exit 0
 
 # Value of a top-level JSON string field, with \\ unescaped (Windows paths). Good enough
 # for the flat hook payloads; it is not a general JSON parser.
@@ -74,7 +79,6 @@ json_get() {
     }'
 }
 
-project=${CLAUDE_PLUGIN_OPTION_VAULT_PROJECT:-}
 tag=claude-code
 state_dir=${CLAUDE_PLUGIN_DATA:-}
 
@@ -91,7 +95,7 @@ yesterday=$(date -d "$today -1 day" +%Y-%m-%d 2>/dev/null ||
   date -j -v-1d -f %Y-%m-%d "$today" +%Y-%m-%d 2>/dev/null || printf 'the day before %s' "$today")
 
 clock_line() {
-  printf 'Local clock now: %s %s (this machine: %s). Daily notes: today daily/%s.md, yesterday daily/%s.md. The vault README'"'"'s Time zone line is the owner'"'"'s zone; if it differs from this machine'"'"'s, say so before writing log times.\n' \
+  printf 'Local clock now: %s %s (this machine: %s). Daily notes (under the vault root): today daily/%s.md, yesterday daily/%s.md. The vault README'"'"'s Time zone line is the owner'"'"'s zone; if it differs from this machine'"'"'s, say so before writing log times.\n' \
     "$today" "$hm" "$zone" "$today" "$yesterday"
 }
 
@@ -100,22 +104,24 @@ session_start() {
   clock_line
   if [ "$source" = resume ] || [ "$source" = fork ]; then
     cat <<EOF
-Vault (resumed session): time may have passed since this session last ran. Before answering, get the real time with \`date\`, re-read reminders.md and today's daily note (daily/YYYY-MM-DD.md) in the vault (Basic Memory project \`$project\`), and report every due open reminder in the Mail & reminders block (CONTRACT.md section 4), or its one-line none-due form. If the date changed, also do the roll-ups in CONTRACT.md section 4. Keep following CONTRACT.md; your agent tag is \`$tag\`. If the vault cannot be reached, say so.
+Vault (resumed session): time may have passed since this session last ran. Before answering, get the real time with \`date\`, re-read reminders.md and today's daily note (daily/YYYY-MM-DD.md) in the vault, and report every due open reminder in the Mail & reminders block (CONTRACT.md section 4), or its one-line none-due form. If the date changed, also do the roll-ups in CONTRACT.md section 4. Keep following CONTRACT.md; your agent tag is \`$tag\`. If the vault cannot be reached, say so.
 EOF
     return
   fi
   if [ "$source" = compact ]; then
     cat <<EOF
-Vault (after compaction): you already ran the startup routine in this session. Keep following CONTRACT.md in the vault (Basic Memory project \`$project\`, agent tag \`$tag\`). Log each action at the end of today's daily note with bm_edit command \`append\`: \`- HH:MM [$tag] what you did; open: none\` (or the open questions), HH:MM read with \`date +%H:%M\` right before the write.
+Vault (after compaction): you already ran the startup routine in this session. Keep following CONTRACT.md in the vault (agent tag \`$tag\`). Log each action at the end of today's daily note with the vault's write tool and \`append: true\`: \`- HH:MM [$tag] what you did; open: none\` (or the open questions), HH:MM read with \`date +%H:%M\` right before the write.
 EOF
     return
   fi
   cat <<EOF
-Vault startup (vault-tools plugin). The vault is a Basic Memory MCP server; its rules are CONTRACT.md at the vault root, and they win over anything here. Pass \`project: "$project"\` on every bm_* call. Your agent tag is \`$tag\`; if info/agents.md has no row for it, add your row before your first log line (CONTRACT.md section 2). If the bm_* tools are deferred, load them with ToolSearch first.
+Vault startup (vault-tools plugin). The vault is a Vault server (MCP server \`vault\`: read, list, find, search, write, edit, move, backlinks, whoami; no project argument). Its rules are CONTRACT.md at the vault root, if there is one, and they win over anything here. Your agent tag is \`$tag\`; if info/agents.md has no row for it, add your row before your first log line (CONTRACT.md section 2). If the vault tools are deferred, load them with ToolSearch first.
+
+Vault root: \`list\` with no folder; if README.md or todo.md is there, the root is empty, otherwise it is \`<user>/\` with the user from \`whoami\`. Every path below is under it.
 
 Before answering the first message, in this order:
 1. The local clock above is the time at session start. Before each log line, read it again with \`date +%H:%M\`. Do not guess it, round it or take it from tool output (often UTC).
-2. Read README.md, then CONTRACT.md (the rules), then reminders.md.
+2. Read README.md, then CONTRACT.md (the rules) if it exists, then reminders.md.
 3. Report every due open reminder, and any mail, in the Mail & reminders block of your first reply (CONTRACT.md section 4; with nothing due, the one line \`==== Mail & reminders: none due ====\`).
 4. Read todo.md and projects/index.md.
 5. Read today's and yesterday's daily notes (paths above).
@@ -123,7 +129,7 @@ Before answering the first message, in this order:
 7. Open a project hub only when the work touches that project.
 8. Roll-ups as CONTRACT.md section 4 says: a missing ## Summary for any day in the last 14 days that has a log, and last week's weekly note.
 
-Daily log (CONTRACT.md section 3): one line per action, appended at the end of ## Log with bm_edit command \`append\`, content exactly \`- HH:MM [$tag] what you did; open: none\` (or the open questions), no leading blank line. HH:MM is the local time when you write the line. A PreToolUse hook of this plugin denies daily-note writes that break this; after a write, read the end of the note back and check the line.
+Daily log (CONTRACT.md section 3): one line per action, appended at the end of ## Log with \`write\` and \`append: true\` (create a missing note from templates/daily.md first), content exactly \`- HH:MM [$tag] what you did; open: none\` (or the open questions), no leading blank line. HH:MM is the local time when you write the line. A PreToolUse hook of this plugin denies daily-note writes that break this; after a write, read the end of the note back and check the line.
 
 If the vault cannot be reached, say so in your first reply. Never guess what is in it.
 EOF
@@ -132,9 +138,9 @@ EOF
 deny() { # reason: print a PreToolUse deny decision (JSON on stdout, exit 0)
   # Control characters (tabs, newlines) are not allowed raw in a JSON string: make them spaces.
   if [ -n "$child" ]; then extra='This headless daily-log run may only append to that note.'
-  else extra='Read the clock with date +%H:%M right before the write. Summary edits (replace_section Summary) are allowed.'; fi
+  else extra='Read the clock with date +%H:%M right before the write. Writing a missing Summary with edit is allowed.'; fi
   why=$(printf '%s' "$1" | tr '\001-\037' '[ *]' | cut -c1-240 | sed 's/\\/\\\\/g; s/"/\\"/g')
-  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Daily log write blocked: %s. Local time now: %s on %s (%s). Correct form: bm_edit on daily/%s.md with command append and content exactly one line per action, no leading blank line: - %s [%s] what you did; open: none (or the open questions). %s"}}\n' \
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Daily log write blocked: %s. Local time now: %s on %s (%s). Correct form: write on daily/%s.md (under the vault root) with append true and content exactly one line per action, no leading blank line: - %s [%s] what you did; open: none (or the open questions). %s"}}\n' \
     "$why" "$hm" "$today" "$zone" "$today" "$hm" "$tag" "$extra"
   exit 0
 }
@@ -166,82 +172,71 @@ check_lines() {
   done
 }
 
+# A Summary roll-up (CONTRACT.md section 4, step 8) is the only edit allowed on a daily note:
+# old is the template placeholder, or the empty/absent Summary down to the ## Log heading, and
+# new writes the Summary. Neither carries log lines. Arguments: old, new.
+summary_edit() {
+  old_lines=$(printf '%s\n' "$1" | tr -d '\r' | sed 's/[[:space:]]*$//' | grep -v '^$')
+  new_lines=$(printf '%s\n' "$2" | tr -d '\r' | sed 's/[[:space:]]*$//' | grep -v '^$')
+  nl='
+'
+  placeholder='(written the next day, max 3 lines)'
+  case $old_lines in
+    "$placeholder") middle=$new_lines ;;
+    '## Log'|"## Summary$nl## Log"|"## Summary$nl$placeholder$nl## Log")
+      [ "$(printf '%s\n' "$new_lines" | head -n 1)" = '## Summary' ] &&
+        [ "$(printf '%s\n' "$new_lines" | tail -n 1)" = '## Log' ] || return 1
+      middle=$(printf '%s\n' "$new_lines" | sed '1d;$d') ;;
+    *) return 1 ;;
+  esac
+  ! printf '%s\n' "$middle" | grep -Eq '^#{1,6} |^- ([01][0-9]|2[0-3]):[0-5][0-9] |; open:'
+}
+
 pre_write() {
   tool=$(json_get tool_name)
   case $tool in
-    *__bm_edit|*__bm_write) ;;
+    *__write|*__edit) ;;
     *) return 0 ;;
   esac
-  # A JSON null (bm_write's identifier defaults to null) comes back as the text null.
+  # A JSON null comes back as the text null.
   str() { v=$(json_get "$1"); [ "$v" = null ] || printf '%s' "$v"; }
-  id=$(str identifier)
-  if [ -z "$id" ]; then
-    dir=$(str directory) title=$(str title)
-    id="${dir%/}/$title"
-  fi
-  id=${id#memory://}
-  date_re='[0-9]{4}-[0-9]{2}-[0-9]{2}'
+  path=$(str path)
+  [ -n "$path" ] || path=$(str identifier)
+  path=${path#/}
   # In the headless daily-log run (child), every write other than the one allowed append is denied.
   only="the headless daily-log run may only append to daily/$today.md"
-  printf '%s\n' "$id" | grep -Eq "(^|/)daily/$date_re(\.md)?\$|^$date_re(\.md)?\$" || {
-    [ -n "$child" ] && deny "$only, not write $id"; return 0; }
-  # Only the vault project is guarded. Without the option set, which project is the vault is unknown.
-  if [ -n "${CLAUDE_PLUGIN_OPTION_VAULT_PROJECT:-}" ]; then
-    want=$(printf '%s' "$CLAUDE_PLUGIN_OPTION_VAULT_PROJECT" | tr 'A-Z' 'a-z')
-    got=$(str project | tr 'A-Z' 'a-z')
-    if [ -z "$got" ]; then
-      case $id in */daily/*) got=${id%%/daily/*}; got=${got##*/} ;; esac  # '<project>/daily/...'
-    fi
-    case $got in ''|"$want"|*/"$want") ;; *) [ -n "$child" ] && deny "$only in project $want"; return 0 ;; esac
-  elif [ -z "$child" ]; then
+  date_re='[0-9]{4}-[0-9]{2}-[0-9]{2}'
+  # A daily note: daily/DATE, or <user>/daily/DATE. Other people's trees (@alias/) and projects
+  # that happen to be called daily are not guarded.
+  daily=
+  if printf '%s\n' "$path" | grep -Eq "^([^/@]+/)?daily/$date_re(\.md)?\$"; then
+    case $path in projects/*|archive/*|info/*|meetings/*) ;; *) daily=1 ;; esac
+  fi
+  if [ -z "$daily" ]; then
+    [ -n "$child" ] && deny "$only, not write $path"
     return 0
   fi
-  # A bare date is a title, and Basic Memory resolves titles in any folder: the hook cannot tell
-  # a daily note from another note with a date title, so it asks for the path.
-  if printf '%s\n' "$id" | grep -Eq "^$date_re(\.md)?\$"; then
-    deny "the identifier $id is a bare date title, which may name a note in any folder; address daily notes by path (daily/$id), and any other note with a date title by its folder path"
-  fi
-  note_date=$(printf '%s\n' "$id" | grep -Eo "$date_re(\.md)?\$" | cut -c1-10)
+  note_date=$(printf '%s\n' "$path" | grep -Eo "$date_re(\.md)?\$" | cut -c1-10)
+  append=$(json_get append)
   # Keep trailing newlines (a command substitution drops them): a trailing blank line counts.
   content=$(json_get content; printf x); content=${content%x}
   nl='
 '
   case $tool in
-    *__bm_write)
-      [ -n "$child" ] && deny "$only; bm_write is not allowed there"
-      [ "$(json_get overwrite)" = true ] && deny "bm_write would overwrite daily/$note_date.md; add log lines with bm_edit append"
-      [ -n "$(str expected_checksum)" ] && deny "bm_write would replace daily/$note_date.md; add log lines with bm_edit append"
-      # A new note holds no log lines and ends at the ## Log heading: not even a blank line after
-      # it, or the first append lands after that blank line inside ## Log.
-      after=$(printf '%s' "$content" | tr -d '\r' | sed -n '/^## Log[[:space:]]*$/,$p' | sed 1d | wc -l | tr -d ' ')
-      [ "$after" -gt 0 ] && deny "the write that creates daily/$note_date.md must end with the ## Log heading line (no log lines, no blank line after it); create it from templates/daily.md, then append"
-      return 0 ;;
+    *__edit)
+      [ -n "$child" ] && deny "$only; edit is not allowed there"
+      summary_edit "$(json_get old)" "$(json_get new)" && return 0
+      deny "edit on a daily note is allowed only to write a missing Summary (old: the template placeholder, or the empty Summary down to ## Log); add log lines with write and append true" ;;
   esac
-  cmd=$(json_get command) sec=$(json_get section)
-  [ -n "$child" ] && [ "$cmd" != append ] && deny "$only, got ${cmd:-no command}"
-  # Summary roll-ups (CONTRACT.md section 4, step 8) are the only other edits allowed:
-  # replace_section Summary, find_replace of the template placeholder, or adding a missing
-  # '## Summary' heading with insert_before_section Log. They carry no log lines.
-  summary_only() {
-    printf '%s\n' "$content" | tr -d '\r' | { if [ -n "${1:-}" ]; then sed 1d; else cat; fi; } | grep -Eq '^#{1,6} |^- ([01][0-9]|2[0-3]):[0-5][0-9] ' &&
-      deny "a Summary edit must not contain headings or log lines"
+  if [ "$append" != true ]; then
+    [ -n "$child" ] && deny "$only; a write without append true is not allowed there"
+    [ -n "$(str expected_checksum)" ] && deny "this write would replace daily/$note_date.md; add log lines with write and append true"
+    # A new note holds no log lines and ends at the ## Log heading: not even a blank line after
+    # it, or the first append lands after that blank line inside ## Log.
+    after=$(printf '%s' "$content" | tr -d '\r' | sed -n '/^## Log[[:space:]]*$/,$p' | sed 1d | wc -l | tr -d ' ')
+    [ "$after" -gt 0 ] && deny "the write that creates daily/$note_date.md must end with the ## Log heading line (no log lines, no blank line after it); create it from templates/daily.md, then append"
     return 0
-  }
-  case $cmd in
-    append) ;;
-    replace_section)
-      case $sec in Summary|'## Summary') summary_only; return 0 ;; esac
-      deny "only append (or a Summary roll-up) is allowed on a daily note, got replace_section $sec" ;;
-    find_replace)
-      [ "$(json_get find_text)" = '(written the next day, max 3 lines)' ] && { summary_only; return 0; }
-      deny "find_replace on a daily note is allowed only for the Summary placeholder; add log lines with append" ;;
-    insert_before_section)
-      case $sec in Log|'## Log')
-        case $content in '## Summary'*) summary_only skip-heading; return 0 ;; esac ;;
-      esac
-      deny "only append (or a Summary roll-up) is allowed on a daily note, got insert_before_section $sec" ;;
-    *) deny "only append is allowed on a daily note, got ${cmd:-no command}; never insert or find_replace in ## Log" ;;
-  esac
+  fi
   [ "$note_date" = "$today" ] || deny "log lines go only in today's note daily/$today.md, not daily/$note_date.md"
   case $content in
     "$nl"*|"$(printf '\r')"*|' '*|'	'*) deny "content starts with a blank line or whitespace" ;;
@@ -261,14 +256,14 @@ stop() {
   last_edit=$(grep -n -E '"type":"tool_use","id":"[^"]*","name":"(Edit|Write|MultiEdit|NotebookEdit)"' "$t" |
     grep -v -E '"(file|notebook)_path":"[^"]*(/|\\\\)\.claude(/|\\\\)' | tail -n 1 | cut -d: -f1)
   [ -n "$last_edit" ] || return 0
-  last_vault=$(grep -n -E '"name":"mcp__[^"]*__bm_(write|edit)"' "$t" | tail -n 1 | cut -d: -f1)
+  last_vault=$(grep -n -E '"name":"mcp__[^"]*__(write|edit|move)"' "$t" | tail -n 1 | cut -d: -f1)
   [ -n "$last_vault" ] && [ "$last_vault" -gt "$last_edit" ] && return 0
   # Remind once per new edit, not on every turn end.
   marker="$state_dir/stop-$(session_key)"
   reminded=$(cat "$marker" 2>/dev/null)
   [ -n "$reminded" ] && [ "$reminded" -ge "$last_edit" ] 2>/dev/null && return 0
   mkdir -p "$state_dir" 2>/dev/null && printf '%s\n' "$last_edit" > "$marker"
-  printf '%s\n' "{\"decision\":\"block\",\"reason\":\"Vault reminder: you changed files since the last vault update. If this work is worth recording, append it at the end of today's daily note with bm_edit append (- HH:MM [$tag] what you did; open: none or the questions, HH:MM from date +%H:%M right before the write) and update the project hub's ## Now, following CONTRACT.md. If not, say so in one line and stop.\"}"
+  printf '%s\n' "{\"decision\":\"block\",\"reason\":\"Vault reminder: you changed files since the last vault update. If this work is worth recording, append it at the end of today's daily note with the vault's write tool and append true (- HH:MM [$tag] what you did; open: none or the questions, HH:MM from date +%H:%M right before the write) and update the project hub's ## Now, following CONTRACT.md. If not, say so in one line and stop.\"}"
 }
 
 case $mode in
