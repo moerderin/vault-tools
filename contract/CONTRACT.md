@@ -155,7 +155,7 @@ Before answering each message, pick a tier. Do not announce it. When in doubt, t
 
 - **Full:** the answer depends on stored facts or past work: a named project, person or machine of the owner; "continue", "last time", "what did we decide"; an earlier attempt, failure or result that this conversation does not show; todos, reminders, mail, status or handoffs. A bare "continue" or "ok" as a first message is full, and so is "use the vault". Run steps 1 to 8.
 - **Light:** you will change a file or system, were asked to remember something, or have something to log (the owner states a decision or leaves something open), and need no history. Run steps 1 to 3 and 6, then read only what the task needs.
-- **None:** anything else, such as general knowledge, or explaining or rewriting text given in the message. Run steps 1 to 3 and 6, there is nothing to log and no other vault call to make.
+- **None:** anything else, such as general knowledge, or explaining or rewriting text given in the message. Run steps 1 to 3 and 6 and make no other vault call; there is nothing to log.
 
 Steps 1 to 3 and 6 run on the first message of every session, in every tier. A later message that needs a higher tier runs the steps not yet run.
 
