@@ -86,13 +86,13 @@ Results: not run yet (UNTESTED end to end; see "Test status").
 - **Tool search.** MCP tools are deferred by default. The startup text tells Claude to load the vault tools with ToolSearch first.
 - **Resumed sessions.** `claude --resume`, `--continue` and forks get a short re-check list (time, `reminders.md`, mail; for full-tier messages today's daily note, and roll-ups if the date changed), not the full reading list, because the earlier reads are already in the conversation.
 - **vault-reader.** Plugin agents cannot set `permissionMode`, `hooks` or `mcpServers`, so read-only rests on its `tools` list, which names only the read tools `read`, `list`, `find`, `search`, `backlinks` and `whoami` (agents take no wildcards). That a plugin agent can use a claude.ai connector's tools by listing them is inferred from the sub-agents docs, not stated there (UNTESTED).
-- **Context size.** SessionStart text is capped at 10,000 characters; the startup text is about 3 KB.
+- **Context size.** SessionStart text is capped at 10,000 characters; the startup text is about 4.3 KB.
 
 ## Test status
 
 Tested locally on Windows 11 (Git Bash sh), without touching any real configuration:
 
-- `sh hosts/claude-code/tests/test-hooks.sh <scratch>`: 104 passed, 0 failed. Fake hook payloads for SessionStart, Stop and the PreToolUse log guard; use an empty scratch folder, since the Stop tests keep state there.
+- `sh hosts/claude-code/tests/test-hooks.sh <scratch>`: 110 passed, 0 failed. Fake hook payloads for SessionStart, Stop and the PreToolUse log guard; use an empty scratch folder, since the Stop tests keep state there.
 - `python -m unittest discover -s tools -p "test_*.py"`: 61 tests, OK.
 
 UNTESTED (run these on a throwaway Claude Code instance, for example with `CLAUDE_CONFIG_DIR` pointing at an empty folder, and a throwaway Vault server):

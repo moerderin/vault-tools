@@ -6,4 +6,5 @@ This is a pointer, not the rules. You share a vault with the owner and their oth
 - Your agent tag is `claude-code`. If `info/agents.md` has no row for it, add your row before your first log line (CONTRACT.md section 2).
 - The rules are in `CONTRACT.md` at the vault root. If anything here or in a hook message disagrees with it, CONTRACT.md wins.
 - The startup routine and its tiers (how much to read, when to log) are CONTRACT.md section 4; the vault-tools SessionStart hook prints them.
+- A subagent runs no startup and writes no log line unless its task says so.
 - If the vault cannot be reached, say so. Never guess what is in it.

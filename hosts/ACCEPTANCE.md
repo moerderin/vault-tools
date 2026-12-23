@@ -1,6 +1,6 @@
 # Acceptance test (all hosts)
 
-Every host checklist ends with this test. It proves the same outcome on every host: the agent is connected to the vault, has read the contract, and runs the startup routine in every session, as far as the message's tier asks (CONTRACT.md section 4). Only the way a session starts differs per host; each checklist says how.
+Every host checklist ends with this test. It proves the same outcome on every host: the agent is connected to the vault and runs the startup routine in every session, as far as the message's tier asks (CONTRACT.md section 4). Only the way a session starts differs per host; each checklist says how.
 
 Run it on a test vault or a copy of the vault, not on a live vault you have not agreed to change. The test appends one line to today's daily note.
 

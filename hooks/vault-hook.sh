@@ -104,7 +104,7 @@ session_start() {
   clock_line
   if [ "$source" = resume ] || [ "$source" = fork ]; then
     cat <<EOF
-Vault (resumed session): time may have passed since this session last ran. Before answering, get the real time with \`date\`, re-read reminders.md in the vault (and check the mail inboxes if the mail module is on), and report every due open reminder in the Mail & reminders block (CONTRACT.md section 4), or its one-line none-due form. Then pick the tier for the message (CONTRACT.md section 4): a full one also re-reads today's daily note (daily/YYYY-MM-DD.md) and, if the date changed, does the roll-ups. With a contract older than 1.4.0 or tiers off, always do both. Keep following CONTRACT.md; your agent tag is \`$tag\`. If the vault cannot be reached, say so.
+Vault (resumed session): time may have passed since this session last ran. Before answering, get the real time with \`date\`, re-read reminders.md in the vault (and check the mail inboxes if the mail module is on), handle waiting mail as CONTRACT.md section 7 says, and report every due open reminder in the Mail & reminders block (CONTRACT.md section 4), or its one-line none-due form. Then pick the tier for the message (CONTRACT.md section 4): a full one also re-reads today's daily note (daily/YYYY-MM-DD.md) and, if the date changed, does the roll-ups. With a contract older than 1.4.0 or tiers off, always do both. Keep following CONTRACT.md; your agent tag is \`$tag\`. If the vault cannot be reached, say so.
 EOF
     return
   fi
@@ -119,22 +119,23 @@ Vault startup (vault-tools plugin). The vault is a Vault server (MCP server \`va
 
 Vault root: \`list\` with no folder; if README.md or todo.md is there, the root is empty, otherwise it is \`<user>/\` with the user from \`whoami\`. Every path below is under it.
 
-Tiers: they apply when the README's \`Contract version:\` is 1.4.0 or later and it has no \`- Vault tiers: off\` line. Otherwise run steps 1 to 8 in every session and follow that vault's CONTRACT.md on logging. Pick a tier for each message before answering, without saying so; in doubt, take the higher one:
-- full: the answer depends on stored facts or past work (a named project, person or machine of mine; continue, last time, what did we decide; todos, reminders, mail, status, handoffs; a bare continue or ok as the first message; use the vault). Steps 1 to 8.
-- light: you will change a file or system, or were asked to remember something, and need no history. Steps 1, 2, 3 and 6, then only what the task needs.
-- none: anything else. Steps 1, 2, 3 and 6, no other vault call, no log line.
+Tiers: they apply when the README's \`Contract version:\` is 1.4.0 or later and it has no \`- Vault tiers: off\` line. Otherwise run steps 1 to 8 in every session and follow that vault's CONTRACT.md on logging. Pick a tier for each message before answering, without saying so; in doubt, take the higher one. A tier sets how much is read; for a follow-up, count what the conversation already holds and do not read it again:
+- full: the answer depends on stored facts or past work (a named project, person or machine of mine; continue, last time, what did we decide; an earlier attempt, failure or result this conversation does not show; todos, reminders, mail, status, handoffs; a bare continue or ok as the first message; use the vault). Steps 1 to 8.
+- light: you will change a file or system, were asked to remember something, or have something to log (I state a decision or leave something open), and need no history. Steps 1, 2, 3 and 6, then only what the task needs.
+- none: anything else, with nothing to log. Steps 1, 2, 3 and 6, no other vault call.
+Waiting mail is received in every tier: read CONTRACT.md section 7 and do the whole procedure, its log line included; the limits of the tier do not apply to it.
 
 Before answering the first message, in this order, as far as its tier asks (a later message that needs more runs the steps not yet run):
 1. The local clock above is the time at session start. Before each log line, read it again with \`date +%H:%M\`. Do not guess it, round it or take it from tool output (often UTC).
 2. Read README.md, then reminders.md. Light and full also read CONTRACT.md (the rules) if it exists.
-3. Report every due open reminder, and any mail, in the Mail & reminders block of your first reply (CONTRACT.md section 4; with nothing due, the one line \`==== Mail & reminders: none due ====\`).
+3. Report every due open reminder, and any mail, in the Mail & reminders block of your first reply (CONTRACT.md section 4; opened by \`==== Mail & reminders ====\` and closed by \`==== End mail & reminders ====\`, before your answer; with nothing due and no mail, the one line \`==== Mail & reminders: none due ====\`, and never \`none due\` unless reminders.md was read and the date and time are known).
 4. Read todo.md and projects/index.md.
 5. Read today's and yesterday's daily notes (paths above).
-6. If the README says the mail module is on, check your inboxes (CONTRACT.md section 7); read projects/shared/shared.md in a full session or when a note is waiting.
+6. If the README says the mail module is on, check your inboxes and handle what is there as CONTRACT.md section 7 says; read projects/shared/shared.md in a full session or when a note is waiting.
 7. Open a project hub only when the work touches that project.
 8. Roll-ups as CONTRACT.md section 4 says, after the main work (also in a light session that writes the day's first log line): a missing ## Summary for any day in the last 14 days that has a log, and last week's weekly note.
 
-Daily log (CONTRACT.md section 3): one line per finished task that changed, decided or left something open, or is worth keeping (pure question and answer is not logged), appended at the end of ## Log with \`write\` and \`append: true\` (create a missing note from templates/daily.md first), content exactly \`- HH:MM [$tag] what you did; open: none\` (or the open questions), no leading blank line. HH:MM is the local time when you write the line. A PreToolUse hook of this plugin denies daily-note writes that break this; after a write, read the end of the note back and check the line.
+Daily log (CONTRACT.md section 3): under tiers, one line per finished task that changed, decided or left something open, or is worth keeping, and none for pure question and answer; with a contract older than 1.4.0 or tiers off, as that contract says (every action gets its own line). Lines are appended at the end of ## Log with \`write\` and \`append: true\` (create a missing note from templates/daily.md first), content exactly \`- HH:MM [$tag] what you did; open: none\` (or the open questions), no leading blank line. HH:MM is the local time when you write the line. A PreToolUse hook of this plugin denies daily-note writes that break this; after a write, read the end of the note back and check the line.
 
 If the vault cannot be reached, say so in your first reply. Never guess what is in it.
 EOF
@@ -268,7 +269,7 @@ stop() {
   reminded=$(cat "$marker" 2>/dev/null)
   [ -n "$reminded" ] && [ "$reminded" -ge "$last_edit" ] 2>/dev/null && return 0
   mkdir -p "$state_dir" 2>/dev/null && printf '%s\n' "$last_edit" > "$marker"
-  printf '%s\n' "{\"decision\":\"block\",\"reason\":\"Vault reminder: you changed files since the last vault update. If this work changed, decided or left something open, or is worth keeping, append one line for the finished task at the end of today's daily note with the vault's write tool and append true (- HH:MM [$tag] what you did; open: none or the questions, HH:MM from date +%H:%M right before the write) and update the project hub's ## Now, following CONTRACT.md. If not, say so in one line and stop.\"}"
+  printf '%s\n' "{\"decision\":\"block\",\"reason\":\"Vault reminder: you changed files since the last vault update. Under tiers, if this work changed, decided or left something open, or is worth keeping, append one line for the finished task; with a contract older than 1.4.0 or tiers off, append a line for every action not yet logged. Lines go at the end of today's daily note with the vault's write tool and append true (- HH:MM [$tag] what you did; open: none or the questions, HH:MM from date +%H:%M right before the write) and update the project hub's ## Now, following CONTRACT.md. If there is nothing to log, say so in one line and stop.\"}"
 }
 
 case $mode in

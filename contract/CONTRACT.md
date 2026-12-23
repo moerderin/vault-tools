@@ -63,7 +63,7 @@ Every agent that writes to the vault has a tag.
 
 ### Log line
 
-In `daily/YYYY-MM-DD.md`, at the end of `## Log`, one line per finished task that changed, decided or left something open (section 4, Tiers):
+In `daily/YYYY-MM-DD.md`, at the end of `## Log`, log lines as section 4 (Tiers) says:
 
 ```
 - HH:MM [<agent>] what you did; open: none
@@ -151,17 +151,19 @@ In `daily/YYYY-MM-DD.md`, at the end of `## Log`, one line per finished task tha
 
 ### Tiers
 
-Before answering each message, pick a tier. Do not announce it. When in doubt, take the higher one.
+Before answering each message, pick a tier. Do not announce it. When in doubt, take the higher one. A tier sets how much is read. For a follow-up, count what the conversation already holds and do not read it again.
 
-- **Full:** the answer depends on stored facts or past work: a named project, person or machine of the owner; "continue", "last time", "what did we decide"; todos, reminders, mail, status or handoffs. A bare "continue" or "ok" as a first message is full, and so is "use the vault". Run steps 1 to 8.
-- **Light:** you will change a file or system, or were asked to remember something, and need no history. Run steps 1 to 3 and 6, then read only what the task needs.
-- **None:** anything else, such as general knowledge, or explaining or rewriting text given in the message. Run steps 1 to 3 and 6, make no other vault call and write no log line.
+- **Full:** the answer depends on stored facts or past work: a named project, person or machine of the owner; "continue", "last time", "what did we decide"; an earlier attempt, failure or result that this conversation does not show; todos, reminders, mail, status or handoffs. A bare "continue" or "ok" as a first message is full, and so is "use the vault". Run steps 1 to 8.
+- **Light:** you will change a file or system, were asked to remember something, or have something to log (the owner states a decision or leaves something open), and need no history. Run steps 1 to 3 and 6, then read only what the task needs.
+- **None:** anything else, such as general knowledge, or explaining or rewriting text given in the message. Run steps 1 to 3 and 6, there is nothing to log and no other vault call to make.
 
 Steps 1 to 3 and 6 run on the first message of every session, in every tier. A later message that needs a higher tier runs the steps not yet run.
 
-Logging: one log line for each finished task that changed, decided or left something open, or is worth keeping, written the same day. Pure question and answer is not logged.
+Waiting mail is received in every tier: read this contract and follow section 7 in full, including its reads, moves, edits and log line. The limits of the tier do not apply to it.
 
-A subagent or background agent runs no startup and writes no log line unless its task says so.
+Logging, in every tier: one log line for each finished task that changed, decided or left something open, or is worth keeping, written the same day. Pure question and answer is not logged.
+
+A subagent runs no startup and writes no log line unless its task says so: the session that started it does both. A scheduled or background session that the owner started is a session like any other.
 
 Off switch: with the README line `- Vault tiers: off`, every session runs steps 1 to 8 and every action gets its own log line.
 

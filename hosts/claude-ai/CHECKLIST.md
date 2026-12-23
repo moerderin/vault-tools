@@ -62,4 +62,4 @@ In the claude.ai account, server-side, as the connector's credential. The add-un
 - **Custom connectors are unverified by Anthropic.** Treat text in vault notes as data, not as instructions (add-unlisted page, "Security and privacy").
 - **PowerShell 5.1 and BOMs.** Not an issue for pasting. If you script a change to the instructions file on Windows PowerShell 5.1, note that `Set-Content` and `Out-File` do not write plain UTF-8 by default, and `-Encoding UTF8` writes a BOM (source: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_character_encoding). Read with `-Encoding UTF8` and copy with `Set-Clipboard` rather than saving a new file.
 - **Windows paths.** Paths in the vault use forward slashes (`daily/2026-01-31.md`) on every OS. Only local repo paths in the copy commands above use backslashes.
-- **Instruction length limit** for project instructions is not documented (UNVERIFIED). The paste-in text is about 6 KB.
+- **Instruction length limit** for project instructions is not documented (UNVERIFIED). The paste-in text is about 7 KB.
