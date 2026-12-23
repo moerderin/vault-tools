@@ -2,7 +2,7 @@
 
 Host: Muse, Meta's personal agent; the agent runs in a per-user cloud VM (official blog, https://muse.ai/blog/security-and-safety-for-ai-agents-our-approach-with-muse). Clients: iOS, Android, the web at muse.ai, and inside WhatsApp (THIRD-PARTY: https://parallel.ai/articles/meta-muse-custom-integrations.md). Agent tag: `muse`.
 
-Outcome, the same for every host: the agent is connected to the vault, has read the contract, and follows the startup routine in every session.
+Outcome, the same for every host: the agent is connected to the vault, follows the contract, and runs the startup routine in every session as far as the message's tier asks (CONTRACT.md section 4).
 
 Hard limit: no self-serve form for adding a custom MCP server to the Muse app was found (THIRD-PARTY, parallel.ai above: "The Muse app has no 'add MCP server' setting"), and no documented API, CLI or file drop for installing connectors or skills (UNVERIFIED as an absence; none found in the sources below). The connection is made through the agent itself, in chat, with a secure credential form, per user. Setup is therefore one paste-in prompt ([connect-prompt.md](connect-prompt.md)) plus one manual step (entering the token in the secure form). It is not a fully automatic install.
 

@@ -44,8 +44,13 @@ check start-root 0 'whoami' "$out"
 check start-tag 0 'agent tag is `claude-code`' "$out"
 check start-reminders 0 'reminders\.md' "$out"
 check start-contract 0 'CONTRACT\.md' "$out"
+check start-tiers 0 '^- none: anything else.*no log line' "$out"
+check start-tiers-version 0 'Contract version:.*1\.4\.0 or later' "$out"
+check start-tiers-off 0 'Vault tiers: off' "$out"
+check start-log-per-task 0 'one line per finished task' "$out"
 out=$(printf '{"session_id":"s","hook_event_name":"SessionStart","source":"compact"}' | sh "$hook" session-start)
 check start-compact 0 'after compaction' "$out"
+check start-compact-tiers 0 'tiers still apply.*pure question and answer is not logged' "$out"
 # Opt-in gate: without the vault_hooks option, SessionStart and Stop print nothing.
 out=$(printf '{}' | CLAUDE_PLUGIN_OPTION_VAULT_HOOKS= sh "$hook" session-start)
 check start-noproject-silent 1 '' "$out"
@@ -55,6 +60,7 @@ out=$(printf '{"session_id":"s","hook_event_name":"SessionStart","source":"compa
 check start-unset-project-compact-silent 1 '' "$out"
 out=$(printf '{"session_id":"s","hook_event_name":"SessionStart","source":"resume"}' | sh "$hook" session-start)
 check start-resume 0 'resumed session.*reminders\.md' "$out"
+check start-resume-tiers 0 'pick the tier.*full one also re-reads' "$out"
 out=$(printf '{"session_id":"s","hook_event_name":"SessionStart","source":"fork"}' | sh "$hook" session-start)
 check start-fork 0 'resumed session' "$out"
 out=$(printf '{"session_id":"s","hook_event_name":"SessionStart","source":"startup"}' | VAULT_TOOLS_CHILD=1 sh "$hook" session-start)
@@ -68,6 +74,7 @@ check start-old-option 0 'Vault startup' "$out"
 # Stop
 out=$(stop_in s1 "$work/a b/t-edit.jsonl" false | sh "$hook" stop)
 check stop-edit-blocks 0 '"decision":"block"' "$out"
+check stop-reason-tiers 0 'changed, decided or left something open' "$out"
 out=$(stop_in s1 "$work/a b/t-edit.jsonl" false | sh "$hook" stop)
 check stop-reminds-once 1 '' "$out"
 out=$(stop_in s2 "$work/t-edit-vault.jsonl" false | sh "$hook" stop)
@@ -84,6 +91,13 @@ out=$(stop_in s7 "$work/t-other-prefix.jsonl" false | sh "$hook" stop)
 check stop-any-prefix 1 '' "$out"
 out=$(stop_in s8 "$work/t-none.jsonl" false | sh "$hook" stop)
 check stop-no-edit 1 '' "$out"
+# Question and answer after logged work, or after the one reminder, stays quiet.
+printf '%s\n%s\n%s\n%s\n' "$user" "$edit" "$vault_write" "$user" > "$work/t-logged-qa.jsonl"
+out=$(stop_in s15 "$work/t-logged-qa.jsonl" false | sh "$hook" stop)
+check stop-qa-after-log 1 '' "$out"
+printf '%s\n' "$user" >> "$work/a b/t-edit.jsonl"
+out=$(stop_in s1 "$work/a b/t-edit.jsonl" false | sh "$hook" stop)
+check stop-qa-after-reminder 1 '' "$out"
 out=$(stop_in s9 "$work/missing.jsonl" false | sh "$hook" stop)
 check stop-missing-transcript 1 '' "$out"
 out=$(stop_in s11 "$work/a b/t-edit.jsonl" false | VAULT_TOOLS_CHILD=1 sh "$hook" stop)

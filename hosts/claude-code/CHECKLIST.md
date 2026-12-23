@@ -2,7 +2,7 @@
 
 Host: Claude Code (CLI, and the IDE and desktop surfaces that load the same plugins). Agent tag: `claude-code`.
 
-Outcome, the same for every host: the agent is connected to the vault, has read the contract, and follows the startup routine in every session.
+Outcome, the same for every host: the agent is connected to the vault, follows the contract, and runs the startup routine in every session as far as the message's tier asks (CONTRACT.md section 4).
 
 Mechanism, all of it Claude Code's own:
 
@@ -10,14 +10,14 @@ Mechanism, all of it Claude Code's own:
 |---|---|---|
 | claude.ai connector `vault` (or `claude mcp add`) | Connects the vault MCP server; holds the URL and token | claude.ai connectors in Claude Code, or a user-scope MCP server |
 | Plugin `vault-tools` (this repository) | Bundles everything below | Plugins, installed from the `selbereth` marketplace |
-| `hooks/hooks.json` + `hooks/vault-hook.sh` | SessionStart prints the local date, time and time zone, today's and yesterday's daily note paths, and the startup reading list on a new session or `/clear` (a re-check list on `--resume`/`--continue`/fork, a short reminder after compaction); PreToolUse denies daily-note writes that break the log rules (see "Log guard" under Gotchas); Stop reminds once to update the vault after file edits. All three do nothing until the plugin option `vault_hooks` is on | Plugin hooks, plugin option |
+| `hooks/hooks.json` + `hooks/vault-hook.sh` | SessionStart prints the local date, time and time zone, today's and yesterday's daily note paths, and the tiers and startup list on a new session or `/clear` (a re-check list on `--resume`/`--continue`/fork, a short reminder after compaction); PreToolUse denies daily-note writes that break the log rules (see "Log guard" under Gotchas); Stop reminds once to update the vault after file edits. All three do nothing until the plugin option `vault_hooks` is on | Plugin hooks, plugin option |
 | `agents/vault-reader.md` | Read-only vault lookups on Haiku | Plugin subagent |
 | `skills/` | `handoff`, `check-mail`, `vault-lint` | Plugin skills |
 | `~/.claude/rules/vault.md` (optional) | Short standing pointer: the vault root, the tag, "CONTRACT.md wins", say so if the vault is unreachable. No rules text is copied into it and it holds no secrets | A user-level rule file (a plugin cannot ship CLAUDE.md) |
 
 The rules themselves stay in the vault's `CONTRACT.md`. The plugin only wires Claude Code to it.
 
-**Rule loading.** Claude Code gets the contract through the plugin's SessionStart reading list, which has the agent read `CONTRACT.md` from the vault at the start of every session, and optionally through the pointer rule file `~/.claude/rules/vault.md` (copied by hand from `vault-rules.md`). No `@import` line in `~/.claude/CLAUDE.md` is needed: Claude Code reads `AGENTS.md` only per project, not user-wide, and a separate rule file edits nothing that exists. If you prefer an import, put a copy of the pointer somewhere stable and add a line `@<path to that file>` to `~/.claude/CLAUDE.md` yourself (UTF-8 without BOM), instead of the rule file; do not use both, or the pointer loads twice.
+**Rule loading.** Claude Code gets the contract through the plugin's SessionStart reading list, which has the agent read `CONTRACT.md` from the vault in light and full sessions, and optionally through the pointer rule file `~/.claude/rules/vault.md` (copied by hand from `vault-rules.md`). No `@import` line in `~/.claude/CLAUDE.md` is needed: Claude Code reads `AGENTS.md` only per project, not user-wide, and a separate rule file edits nothing that exists. If you prefer an import, put a copy of the pointer somewhere stable and add a line `@<path to that file>` to `~/.claude/CLAUDE.md` yourself (UTF-8 without BOM), instead of the rule file; do not use both, or the pointer loads twice.
 
 Sources (fetched 2026-12-09): plugin manifest, userConfig, `${user_config.*}`, `CLAUDE_PLUGIN_OPTION_<KEY>`, `CLAUDE_PLUGIN_DATA` and "a CLAUDE.md at the plugin root isn't loaded": https://code.claude.com/docs/en/plugins-reference. Hooks (shell form, Git Bash, SessionStart sources `startup`, `resume`, `clear`, `compact`, `fork` and stdout, Stop `stop_hook_active` and `decision: block`; PreToolUse input `tool_name`/`tool_input`, deny with exit 0 and `hookSpecificOutput.permissionDecision: "deny"` plus `permissionDecisionReason`, unanchored regular-expression matchers, MCP tools named `mcp__<server>__<tool>`; plugin hooks merge with user and project hooks "when the plugin is enabled"): https://code.claude.com/docs/en/hooks. Subagent frontmatter and plugin-agent limits: https://code.claude.com/docs/en/sub-agents. User-level rules in `~/.claude/rules/` load in every project: https://code.claude.com/docs/en/memory. claude.ai connector tool names `mcp__claude_ai_<name>__<tool>`, scope precedence, 401 handling: https://code.claude.com/docs/en/mcp.
 
@@ -84,16 +84,16 @@ Results: not run yet (UNTESTED end to end; see "Test status").
 - **Hooks run in every folder.** Plugin hooks merge with user and project hooks whenever the plugin is enabled (hooks docs). Once `vault_hooks` is on, SessionStart, PreToolUse and Stop fire whatever folder Claude Code starts in. None of the hooks checks the working directory. The log guard acts only on `write` and `edit` calls whose path is a daily note.
 - **Stop reminder.** It fires only when a file outside any `.claude` folder was edited (Edit, Write, MultiEdit, NotebookEdit) after the last vault write, and only once per new edit; it never fires when Claude is already continuing from a Stop hook. Claude may answer "nothing worth logging" and stop. It reads the session transcript, which Claude Code writes asynchronously, so a write in the very last moment can be missed; vault writes made inside a subagent are not seen. It counts a vault write through any server (`__write`/`__edit`/`__move` suffix), including one that was denied or failed.
 - **Tool search.** MCP tools are deferred by default. The startup text tells Claude to load the vault tools with ToolSearch first.
-- **Resumed sessions.** `claude --resume`, `--continue` and forks get a short re-check list (time, `reminders.md`, today's daily note, roll-ups if the date changed), not the full reading list, because the earlier reads are already in the conversation.
+- **Resumed sessions.** `claude --resume`, `--continue` and forks get a short re-check list (time, `reminders.md`, mail; for full-tier messages today's daily note, and roll-ups if the date changed), not the full reading list, because the earlier reads are already in the conversation.
 - **vault-reader.** Plugin agents cannot set `permissionMode`, `hooks` or `mcpServers`, so read-only rests on its `tools` list, which names only the read tools `read`, `list`, `find`, `search`, `backlinks` and `whoami` (agents take no wildcards). That a plugin agent can use a claude.ai connector's tools by listing them is inferred from the sub-agents docs, not stated there (UNTESTED).
-- **Context size.** SessionStart text is capped at 10,000 characters; the reading list is about 1 KB.
+- **Context size.** SessionStart text is capped at 10,000 characters; the startup text is about 3 KB.
 
 ## Test status
 
 Tested locally on Windows 11 (Git Bash sh), without touching any real configuration:
 
-- `sh hosts/claude-code/tests/test-hooks.sh <scratch>`: 95 passed, 0 failed. Fake hook payloads for SessionStart, Stop and the PreToolUse log guard; use an empty scratch folder, since the Stop tests keep state there.
-- `python -m unittest discover -s tools -p "test_*.py"`: 60 tests, OK.
+- `sh hosts/claude-code/tests/test-hooks.sh <scratch>`: 104 passed, 0 failed. Fake hook payloads for SessionStart, Stop and the PreToolUse log guard; use an empty scratch folder, since the Stop tests keep state there.
+- `python -m unittest discover -s tools -p "test_*.py"`: 61 tests, OK.
 
 UNTESTED (run these on a throwaway Claude Code instance, for example with `CLAUDE_CONFIG_DIR` pointing at an empty folder, and a throwaway Vault server):
 

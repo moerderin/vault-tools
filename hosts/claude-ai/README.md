@@ -5,7 +5,7 @@ Connects Claude on claude.ai (web, desktop and mobile apps on the same account) 
 claude.ai has no hooks and no install script. Its closest thing to an installer is:
 
 - a custom connector added in claude.ai settings, which holds the server URL and token;
-- [project-instructions.md](project-instructions.md), pasted into a project's instructions, which points Claude at `CONTRACT.md` in the vault and tells it to run the startup routine at the start of every chat.
+- [project-instructions.md](project-instructions.md), pasted into a project's instructions, which points Claude at `CONTRACT.md` in the vault and tells it to run the startup routine at the start of every chat, as far as the first message needs.
 
 The rules stay in the vault. The pasted text only points Claude to them and repeats the few rules a chat agent must not miss. Nothing enforces it: startup runs only because the model follows the instructions, and only in chats inside that project. The acceptance test checks one chat, not every future chat.
 

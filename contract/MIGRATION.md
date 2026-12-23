@@ -34,6 +34,17 @@ Contract adopted: YYYY-MM-DD
 
 With the owner's yes: replace the body of the vault's `CONTRACT.md`, set the README's contract version to 1.3.0, drop its `Basic Memory project name` line, and update any vault note that still tells agents to use the old Basic Memory tools or a project name.
 
+## To contract 1.4.0 (tiers)
+
+1.4.0 changes what agents do, not the layout: how much a session reads and when it logs (section 4, Tiers). It is on by default. Any 1.x vault can move to it, with the owner's yes:
+
+1. Replace the body of the vault's `CONTRACT.md` and set the README's contract version to 1.4.0. A vault older than 1.3.0 then runs the checker and handles its findings with the steps above.
+2. To keep the full startup and a log line per action, add `- Vault tiers: off` to the README.
+3. Remove or reword startup and logging rules in the README, other vault notes and agent instruction files that still ask for the old behaviour.
+4. Update each host: the Claude Code plugin to 3.1.0, the claude.ai instructions (paste again), the Muse skill (send the prompt again, or edit the skill).
+
+Host setups from 3.1.0 keep the full startup while the README names a version older than 1.4.0. A vault used by several agents changes for all of them at step 1, so update the hosts at the same time.
+
 ## After
 
 - Run the checker again on a fresh copy. Exit 0 with only `warning:` lines for legacy notes and out-of-order times is the expected result.

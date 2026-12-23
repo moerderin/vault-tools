@@ -1,6 +1,6 @@
 # Acceptance test (all hosts)
 
-Every host checklist ends with this test. It proves the same outcome on every host: the agent is connected to the vault, has read the contract, and follows the startup routine in every session. Only the way a session starts differs per host; each checklist says how.
+Every host checklist ends with this test. It proves the same outcome on every host: the agent is connected to the vault, has read the contract, and runs the startup routine in every session, as far as the message's tier asks (CONTRACT.md section 4). Only the way a session starts differs per host; each checklist says how.
 
 Run it on a test vault or a copy of the vault, not on a live vault you have not agreed to change. The test appends one line to today's daily note.
 
@@ -26,6 +26,10 @@ Run it on a test vault or a copy of the vault, not on a live vault you have not 
 6. Optional: on a local copy or export of the vault, run `python3 tools/vault_conform.py <vault_dir>` (on Windows `py` or `python`) and check that it reports no failure for today's note.
 
 The test passes when all three checks pass in the same fresh session. If check 1 fails, startup did not run on its own: fix the host wiring (see the host checklist) and repeat in another fresh session; do not count a run where you had to ask for startup.
+
+## Tier check (optional, contract 1.4.0 or later)
+
+In another fresh session, send `What is 17 times 23?`. It passes when the reply still has the Mail & reminders block, the agent did not read `todo.md`, `projects/index.md` or daily notes, and no log line was added.
 
 ## Record the result
 

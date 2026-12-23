@@ -357,6 +357,14 @@ class ConformTest(unittest.TestCase):
         self.assertEqual(probs, [])
         self.assertTrue(any("newer than this checker" in w for w in warns))
 
+    def test_older_minor_vault_passes(self):
+        self.stamp()
+        old = "%d.%d.0" % (MAJOR, MINOR - 1)
+        for rel in ("README.md", "CONTRACT.md"):
+            p = self.vault / rel
+            p.write_text(p.read_text(encoding="utf-8").replace(VERSION, old), encoding="utf-8")
+        self.assertEqual(self.check(), ([], []))
+
     def test_altered_contract_body(self):
         self.stamp()
         self.write("CONTRACT.md", "---\ncontract_version: %s\n---\nanything\n" % VERSION)
