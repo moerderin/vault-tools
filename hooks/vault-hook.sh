@@ -127,7 +127,7 @@ Waiting mail is received in every tier: read CONTRACT.md section 7 and do the wh
 
 Before answering the first message, in this order, as far as its tier asks (a later message that needs more runs the steps not yet run):
 1. The local clock above is the time at session start. Before each log line, read it again with \`date +%H:%M\`. Do not guess it, round it or take it from tool output (often UTC).
-2. Read README.md, then reminders.md. Light and full also read CONTRACT.md (the rules) if it exists.
+2. Read README.md, any note it names as read every session, then reminders.md. Light and full also read CONTRACT.md (the rules) if it exists.
 3. Report every due open reminder, and any mail, in the Mail & reminders block of your first reply (CONTRACT.md section 4; opened by \`==== Mail & reminders ====\` and closed by \`==== End mail & reminders ====\`, before your answer; with nothing due and no mail, the one line \`==== Mail & reminders: none due ====\`, and never \`none due\` unless reminders.md was read and the date and time are known).
 4. Read todo.md and projects/index.md.
 5. Read today's and yesterday's daily notes (paths above).

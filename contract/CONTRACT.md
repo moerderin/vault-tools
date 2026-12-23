@@ -172,7 +172,7 @@ Off switch: with the README line `- Vault tiers: off`, every session runs steps 
 At the start of a session, in this order, as far as the tier asks:
 
 1. Get the local date and time from the system clock (for example `date`, or `Get-Date` in PowerShell) and note the owner's time zone from the README. Do not guess. A host without a clock or shell uses the time source its host setup documents; if it has none, it asks the owner for the time and never guesses. It does not hold a none answer to ask: it lists every `open` reminder with its due date and says it could not check which are due.
-2. Read `README.md`, then `reminders.md`. Light and full also read this contract.
+2. Read `README.md`, any note it names as read every session, then `reminders.md`. Light and full also read this contract.
 3. Report every due `open` reminder in the Mail & reminders block (below) of the first reply. Keep reporting it each session until the owner says it is done.
 4. Read `todo.md` and `projects/index.md`.
 5. Read today's and yesterday's daily notes.

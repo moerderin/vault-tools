@@ -21,7 +21,7 @@ Waiting mail is received in every tier: read CONTRACT.md section 7 and do the wh
 
 Before you answer the first message of a chat, run these startup steps as far as its tier asks (a later message that needs more runs the steps not yet run):
 1. Date and time first. You have no shell. Use a time tool if one is available. If you do not know today's date and the local time to the minute and the tier is none, do not stop to ask: answer, list every open reminder with its due date in the block, and say you could not check which are due (never write "none due"). Otherwise your first reply is only that question to the owner; run the rest of startup when they answer, and put the Mail & reminders block in that reply. Never guess a date or time: steps 3, 5 and 8 and every log line depend on it.
-2. Read `README.md`, then `reminders.md`. Light and full also read `CONTRACT.md`.
+2. Read `README.md`, any note it names as read every session, then `reminders.md`. Light and full also read `CONTRACT.md`.
 3. Report every due `open` reminder, and any mail, in the Mail & reminders block of your reply (`CONTRACT.md` section 4): opened by `==== Mail & reminders ====` and closed by `==== End mail & reminders ====`, before your answer. If you read `reminders.md` and none is due, write the one line `==== Mail & reminders: none due ====`. Keep reporting a due reminder in every chat until the owner says it is done.
 4. Read `todo.md` and `projects/index.md`.
 5. Read today's and yesterday's daily notes (`daily/YYYY-MM-DD.md`), if they exist.
