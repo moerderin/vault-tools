@@ -1,7 +1,7 @@
 ---
 title: CONTRACT
 type: note
-contract_version: 1.3.0
+contract_version: 1.4.0
 ---
 
 # Vault contract
@@ -63,7 +63,7 @@ Every agent that writes to the vault has a tag.
 
 ### Log line
 
-In `daily/YYYY-MM-DD.md`, at the end of `## Log`, one line per action:
+In `daily/YYYY-MM-DD.md`, at the end of `## Log`, log lines as section 4 (Tiers) says:
 
 ```
 - HH:MM [<agent>] what you did; open: none
@@ -149,16 +149,36 @@ In `daily/YYYY-MM-DD.md`, at the end of `## Log`, one line per action:
 
 ## 4. Startup routine
 
-At the start of every session, in this order:
+### Tiers
 
-1. Get the local date and time from the system clock (for example `date`, or `Get-Date` in PowerShell) and note the owner's time zone from the README. Do not guess. A host without a clock or shell uses the time source its host setup documents; if it has none, it asks the owner for the time and never guesses.
-2. Read `README.md` (or this contract), then `reminders.md`.
+Before answering each message, pick a tier. Do not announce it. When in doubt, take the higher one. A tier sets how much is read. For a follow-up, count what the conversation already holds and do not read it again.
+
+- **Full:** the answer depends on stored facts or past work: a named project, person or machine of the owner; "continue", "last time", "what did we decide"; an earlier attempt, failure or result that this conversation does not show; todos, reminders, mail, status or handoffs. A bare "continue" or "ok" as a first message is full, and so is "use the vault". Run steps 1 to 8.
+- **Light:** you will change a file or system, were asked to remember something, or have something to log (the owner states a decision or leaves something open), and need no history. Run steps 1 to 3 and 6, then read only what the task needs.
+- **None:** anything else, such as general knowledge, or explaining or rewriting text given in the message. Run steps 1 to 3 and 6 and make no other vault call; there is nothing to log.
+
+Steps 1 to 3 and 6 run on the first message of every session, in every tier. A later message that needs a higher tier runs the steps not yet run.
+
+Waiting mail is received in every tier: read this contract and follow section 7 in full, including its reads, moves, edits and log line. The limits of the tier do not apply to it.
+
+Logging, in every tier: one log line for each finished task that changed, decided or left something open, or is worth keeping, written the same day. Pure question and answer is not logged.
+
+A subagent runs no startup and writes no log line unless its task says so: the session that started it does both. A scheduled or background session that the owner started is a session like any other.
+
+Off switch: with the README line `- Vault tiers: off`, every session runs steps 1 to 8 and every action gets its own log line.
+
+### Steps
+
+At the start of a session, in this order, as far as the tier asks:
+
+1. Get the local date and time from the system clock (for example `date`, or `Get-Date` in PowerShell) and note the owner's time zone from the README. Do not guess. A host without a clock or shell uses the time source its host setup documents; if it has none, it asks the owner for the time and never guesses. It does not hold a none answer to ask: it lists every `open` reminder with its due date and says it could not check which are due.
+2. Read `README.md`, any note it names as read every session, then `reminders.md`. Light and full also read this contract.
 3. Report every due `open` reminder in the Mail & reminders block (below) of the first reply. Keep reporting it each session until the owner says it is done.
 4. Read `todo.md` and `projects/index.md`.
 5. Read today's and yesterday's daily notes.
-6. If the mail module is on, read `projects/shared/shared.md` and check your inbox (section 7).
+6. If the mail module is on, check your inboxes (section 7). Read `projects/shared/shared.md` in a full session, or when a note is waiting.
 7. Open a project hub (`## Now` first) only when the work touches that project.
-8. Roll up: every daily note from the last 14 days, other than today's, that has log lines and whose `## Summary` is missing, empty or still the placeholder gets one, at most 3 lines, from that day's own log only (add the heading above `## Log` if it is missing). Create no note for a day that has no log. If the last full week has no weekly note, write it.
+8. Roll up, after the main work and before the final reply, in a full session or in a light one that writes the day's first log line: every daily note from the last 14 days, other than today's, that has log lines and whose `## Summary` is missing, empty or still the placeholder gets one, at most 3 lines, from that day's own log only (add the heading above `## Log` if it is missing). Create no note for a day that has no log. If the last full week has no weekly note, write it.
 
 ### Mail & reminders block
 
@@ -174,6 +194,7 @@ Vault news that is not the answer to the owner's request goes in one block of it
 - It holds due `open` reminders, mail received in this session (section 7) and vault items the owner must act on (for example "mark this reminder done"). Nothing about the current request goes in it.
 - Put it before the answer: at the top of the reply, or, when the reply ends with a closing answer section (for example a "Final answer" banner), immediately before that section.
 - Write the closing line, so the block has a clear end however the reply goes on. The one exception: when a closing answer section's banner follows the block immediately, that banner ends it and the closing line may be left out.
+- Never write `none due` unless `reminders.md` was read successfully and the date and time are known.
 - In the first reply of a session with nothing due and no mail, the block is the single line `==== Mail & reminders: none due ====`. Later replies with nothing to report leave it out.
 
 If the vault cannot be reached, say so in the first reply. Never guess what is in it.
@@ -182,7 +203,7 @@ If the vault cannot be reached, say so in the first reply. Never guess what is i
 
 - Search before creating a note: `search` with 1 to 3 keywords, or `find`.
 - Read before changing a note, and pass the checksum as `expected_checksum` to `edit`, or to `write` when replacing a whole note. `write` without `append` or a checksum only creates a note. On `conflict`, read again and redo the change.
-- Log each action in today's daily note (section 3), at the time you do it. Any agent that does work on a day it has not yet logged must log it that day.
+- Log in today's daily note (section 3) as section 4 (Tiers) says: when a task is finished, and in any case that day.
 - Questions for the owner go in `todo.md`. Do not guess.
 - Only the owner declares a project done. Then, after asking, move the folder to `archive/` and add a 3-line `done.md`.
 - Each fact lives in one place; elsewhere, link to it instead of copying it. The vault holds project status, decisions, todos and the daily log. An agent's own memory holds machine-specific facts and how-to-work feedback.

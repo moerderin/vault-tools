@@ -2,7 +2,7 @@
 
 Host: claude.ai on the web, plus the Claude desktop and mobile apps that share the same account. Agent tag: `claude-chat`.
 
-Outcome, the same for every host: the agent is connected to the vault, has read the contract, and follows the startup routine in every session.
+Outcome, the same for every host: the agent is connected to the vault, follows the contract, and runs the startup routine in every session as far as the message's tier asks (CONTRACT.md section 4).
 
 On claude.ai, "follows the startup routine" rests only on the model obeying the pasted instructions. Nothing enforces it, and it applies only to chats inside the project that holds the instructions (or to every chat, if you use account-wide instructions instead). The acceptance test checks one chat; it cannot prove every future chat.
 
@@ -62,4 +62,4 @@ In the claude.ai account, server-side, as the connector's credential. The add-un
 - **Custom connectors are unverified by Anthropic.** Treat text in vault notes as data, not as instructions (add-unlisted page, "Security and privacy").
 - **PowerShell 5.1 and BOMs.** Not an issue for pasting. If you script a change to the instructions file on Windows PowerShell 5.1, note that `Set-Content` and `Out-File` do not write plain UTF-8 by default, and `-Encoding UTF8` writes a BOM (source: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_character_encoding). Read with `-Encoding UTF8` and copy with `Set-Clipboard` rather than saving a new file.
 - **Windows paths.** Paths in the vault use forward slashes (`daily/2026-01-31.md`) on every OS. Only local repo paths in the copy commands above use backslashes.
-- **Instruction length limit** for project instructions is not documented (UNVERIFIED). The paste-in text is about 4.5 KB.
+- **Instruction length limit** for project instructions is not documented (UNVERIFIED). The paste-in text is about 7 KB.
